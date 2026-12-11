@@ -623,37 +623,50 @@ class TestRowPolicy(unittest.TestCase):
 
 
 class TestInstanceReadme(unittest.TestCase):
-    def _dir(self, d: str, readme) -> Path:
-        tmp = Path(d)
-        if readme is not None:
-            (tmp / "README.md").write_text(readme, encoding="utf-8")
-        return tmp
+    def _setup(self, d: str):
+        root = Path(d) / "08-network" / "submissions" / "20260101_X_Doe"
+        inst = root / "inst"
+        inst.mkdir(parents=True)
+        rows = [_policy_row()]
+        with (inst / "inst_summary.csv").open("w", newline="", encoding="utf-8") as fh:
+            writer = csv.DictWriter(fh, fieldnames=REQUIRED_COLUMNS)
+            writer.writeheader()
+            writer.writerows(rows)
+        return root, inst, rows
 
     def test_missing_readme_fails(self):
-        rows = [_policy_row()]
         with tempfile.TemporaryDirectory() as d:
+            root, inst, _ = self._setup(d)
             r = _report()
-            check_instance_readme("inst", self._dir(d, None), rows, r)
+            check_instance_readme(root, inst, r)
         self.assertFalse(r.ok)
         self.assertEqual(_rules(r, "error"), ["instance-readme"])
+        self.assertIn("qoblib-generate-readmes", r.messages[0])
 
-    def test_generated_readme_passes_also_with_extra_prose(self):
-        rows = [_policy_row()]
-        readme = render_readme("inst", rows) + "\n## Per-run details\n\n| run | value |\n| --- | --- |\n| 1 | 10 |\n"
+    def test_generated_readme_passes(self):
         with tempfile.TemporaryDirectory() as d:
+            root, inst, rows = self._setup(d)
+            (inst / "README.md").write_text(render_readme("inst", rows), encoding="utf-8")
             r = _report()
-            check_instance_readme("inst", self._dir(d, readme), rows, r)
+            check_instance_readme(root, inst, r)
         self.assertEqual(r.rule_hits, [])
 
-    def test_readme_older_than_the_csv_is_flagged(self):
-        readme = render_readme("inst", [_policy_row()])
-        rows = [_policy_row(**{"Total Runtime": "99"})]
+    def test_any_edit_fails(self):
+        for edit in (lambda t: t.replace("| 12.5 |", "| 12.4 |"),   # stale value
+                     lambda t: t + "\nSome notes.\n"):           # hand-written text
+            with self.subTest(), tempfile.TemporaryDirectory() as d:
+                root, inst, rows = self._setup(d)
+                (inst / "README.md").write_text(edit(render_readme("inst", rows)), encoding="utf-8")
+                r = _report()
+                check_instance_readme(root, inst, r)
+                self.assertEqual(_rules(r, "error"), ["readme-stale"])
+
+    def test_submission_root_is_not_an_instance(self):
         with tempfile.TemporaryDirectory() as d:
+            root, _, _ = self._setup(d)
             r = _report()
-            check_instance_readme("inst", self._dir(d, readme), rows, r)
-        self.assertTrue(r.ok)
-        self.assertEqual(_rules(r, "warning"), ["readme-stale"])
-        self.assertIn("Total Runtime", r.warnings[0])
+            check_instance_readme(root, root, r)
+        self.assertEqual(r.rule_hits, [])
 
 
 class TestReportWithRoot(unittest.TestCase):
