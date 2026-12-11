@@ -23,8 +23,8 @@
 | topology_25_6 | 2 | optimal | reference | — |
 | topology_30_4 | 3 | optimal | reference | — |
 | topology_30_5 | 3 | optimal | reference | — |
-| topology_30_6 | 2 | optimal | reference | — |
-| topology_35_5 | 3 | optimal | reference | — |
+| topology_30_6 | 2 | optimal | [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | 2026-11-02 |
+| topology_35_5 | 3 | optimal | [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | 2026-11-02 |
 | topology_35_6 | 3 | best known | [20241206_MIP-Seidel-Linear_Schicker](../submissions/20241206_MIP-Seidel-Linear_Schicker) | 2024-12-06 |
 | topology_40_6 | 3 | optimal | reference | — |
 | topology_4855_15 | 4 | best known | reference | — |
