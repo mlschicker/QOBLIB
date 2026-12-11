@@ -26,23 +26,18 @@ The same checker runs automatically on every pull request and posts its result a
 
 ### What the checker requires of the submission folder
 
-Run the checker once with `--generate-readme` before you open the pull request: it writes the `README.md` of every instance directory from the summary CSV.
+You do not need to write the `README.md` of an instance directory: after your pull request is merged, it is generated from the summary CSV and overwritten on every later change, so it always matches the data. Put any description of your method in the `README.md` at the submission root.
 
-```bash
-uv run --project misc qoblib-check-submission <problem>/submissions/<name> --generate-readme
-```
-
-The checker fails a new submission when one of these points is not met:
+The checker fails a submission when one of these points is not met:
 
 - The `README.md` at the submission root has an `## AI disclosure` section that starts with `none`, `assisted`, or `generated` (see [AI Policy](AI_POLICY.md)).
-- Every instance directory has a `README.md`.
 - `Submitter`, `Affiliation`, `Date`, `Algorithm Type`, `Paradigm`, `# Runs`, `Hardware Specifications`, and `Total Runtime` are filled in.
 - A stochastic algorithm reports at least 5 runs.
 - `# Feasible Runs` does not exceed `# Runs`, and `# Successful Runs` does not exceed `# Feasible Runs`.
 - `Time to Solution` does not exceed `Total Runtime` (both are averages over all runs).
 - `Date` is not in the future.
 
-It warns, and leaves the decision to the reviewer, when the `Reference` is missing or not a link, when `Time to Solution` is not reported, when an instance `README.md` no longer matches its summary CSV, or when an `Optimality Bound` is reported. Bounds cannot be verified automatically, so name the solver in your README and include its log.
+It warns, and leaves the decision to the reviewer, when the `Reference` is missing or not a link, when `Time to Solution` is not reported, or when an `Optimality Bound` is reported. Bounds cannot be verified automatically, so name the solver in your README and include its log.
 
 ### What is required of a solution
 

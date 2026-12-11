@@ -29,7 +29,7 @@ Checks for each instance directory:
       <instance>_summary.csv
       <instance>_solution.<ext>
         OR a "solutions/" directory with files named <instance>_solution_<N>.<ext> (N=1.., consecutive)
-      README.md  (auto-generated from the CSV with --generate-readme)
+      README.md  (generated from the CSV on main; see generate_readmes.py)
     Optional files:
       <instance>_objective_time_series.json
   - The submission root holds a README.md with an "AI disclosure" section (AI_POLICY.md).
@@ -146,10 +146,6 @@ POLICY_RULES: Dict[str, Tuple[str, str]] = {
     "ai-disclosure": ("error",
         "The README.md at the submission root has an 'AI disclosure' section that declares "
         "one of none / assisted / generated (AI_POLICY.md)."),
-    "instance-readme": ("error",
-        "Every instance directory has a README.md (create it with --generate-readme)."),
-    "readme-stale": ("warning",
-        "The table in an instance README.md matches the summary CSV."),
     "required-field": ("error",
         "Submitter, Affiliation, Date, Algorithm Type, Paradigm, # Runs, Hardware "
         "Specifications and Total Runtime are filled in."),
@@ -664,53 +660,6 @@ def check_root_policy(root: Path, exempt: Optional[set] = None) -> InstanceRepor
     return report
 
 
-def check_instance_readme(
-    instance: str, inst_dir: Path, rows: List[Dict[str, str]],
-    report: InstanceReport,
-) -> None:
-    """The instance README must exist and its table must agree with the CSV.
-
-    Extra content in the README is fine; only the generated table rows are
-    compared, so a CSV that was edited after the README was generated is noticed.
-    """
-    readme_path = inst_dir / "README.md"
-    if not readme_path.is_file():
-        report.policy(
-            "instance-readme",
-            "README.md is missing. Create it with: "
-            "uv run --project misc qoblib-check-submission <submission_root> --generate-readme",
-        )
-        return
-    if not rows:
-        return
-    def cells(line: str) -> Tuple[str, ...]:
-        return tuple(c.strip() for c in line.strip().strip("|").split("|"))
-
-    def data_rows(text: str) -> List[Tuple[str, ...]]:
-        # Table rows only, without the header, the |---| rule and the "======" spacers.
-        return [
-            cells(ln) for ln in text.splitlines()
-            if ln.lstrip().startswith("|")
-            and cells(ln)[0] not in ("Field", "======", "")
-            and not set(cells(ln)[0]) <= set("-: ")
-        ]
-
-    have = set(data_rows(readme_path.read_text(encoding="utf-8", errors="replace")))
-    try:
-        expected = data_rows(render_readme(instance, rows))
-    except ValueError:
-        return
-    missing = [row for row in expected if row not in have]
-    if missing:
-        fields = ", ".join(row[0] for row in missing[:4])
-        more = f" and {len(missing) - 4} more" if len(missing) > 4 else ""
-        report.policy(
-            "readme-stale",
-            f"README.md does not match the summary CSV (rows: {fields}{more}). "
-            "Re-run the checker with --generate-readme.",
-        )
-
-
 def check_row_policy(
     rows: List[Dict[str, str]], report: InstanceReport,
     today: Optional[datetime.date] = None,
@@ -1216,7 +1165,7 @@ def validate_instance(
     minimize = _problem_minimizes(submission_root)
     validate_objective_time_series(instance, inst_dir, report, minimize=minimize)
 
-    # 4) README.md (generate on request, then check) and the guideline rules
+    # 4) README.md (on request) and the guideline rules
     if args.generate_readme and rows:
         try:
             generate_readme_from_csv(instance, inst_dir, rows, report)
@@ -1224,7 +1173,6 @@ def validate_instance(
         except Exception as e:
             report.fail(f"Failed to generate README.md: {e}")
     if rows:
-        check_instance_readme(instance, inst_dir, rows, report)
         check_row_policy(rows, report)
 
     # 5) Auto per-problem checker (default; disabled by --no-check)

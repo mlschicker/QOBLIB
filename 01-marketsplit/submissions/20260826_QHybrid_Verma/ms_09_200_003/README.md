@@ -1,6 +1,6 @@
 # Submission for ms_09_200_003
 
-This directory contains the submission for the problem ms_09_200_003.
+This directory contains the submission for the problem **ms_09_200_003**.
 
 | Field | Value 1 |
 | --- | --- |

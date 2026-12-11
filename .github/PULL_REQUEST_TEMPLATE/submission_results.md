@@ -27,7 +27,7 @@ See `AI_POLICY.md`. Tick exactly one, and repeat the declaration in the submissi
 ### Validation checklist (do not remove)
 - [ ] I followed `CONTRIBUTING.md`.
 - [ ] I take responsibility for the correctness of this submission; it was not opened by an automated agent.
-- [ ] I ran `uv run --project misc qoblib-check-submission <submission_root> --generate-readme` for each changed submission root.
+- [ ] I ran `uv run --project misc qoblib-check-submission <submission_root>` for each changed submission root.
 - [ ] Submission format checks pass locally.
 - [ ] Every solution file is **valid** (parses and matches the instance format/size).
 - [ ] Feasibility/optimality match what the CSV declares: runs that were **not feasible** have `# Feasible Runs = 0`, and I only asserted a proven optimum (`Optimality Bound` = `Best Objective Value`) when the solution truly is optimal. See `misc/ci/CHECKER_CONTRACT.md`.

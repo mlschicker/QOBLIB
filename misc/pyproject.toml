@@ -38,6 +38,7 @@ qoblib-build-site = "build_site:main"
 qoblib-update-bkv = "update_bkv:main"
 qoblib-check-bkv = "check_bkv_updates:main"
 qoblib-check-submission = "check_submission:main"
+qoblib-generate-readmes = "generate_readmes:main"
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -48,7 +49,7 @@ build-backend = "setuptools.build_meta"
 # intentionally not packaged here.
 [tool.setuptools]
 package-dir = { "" = "ci" }
-py-modules = ["build_site", "update_bkv", "check_bkv_updates", "check_submission"]
+py-modules = ["build_site", "update_bkv", "check_bkv_updates", "check_submission", "generate_readmes"]
 
 [tool.setuptools.packages.find]
 where = ["ci"]

@@ -1,8 +1,10 @@
 # Submission for es60fst04
-This directory contains the submission for the problem **es60fst04**
+
+This directory contains the submission for the problem **es60fst04**.
+
 | Field | Value 1 |
 | --- | --- |
-| Problem | `es60fst04` |
+| Problem | es60fst04 |
 | Submitter | David Bucher |
 | Affiliation | Aqarios GmbH |
 | Date | 2026-07-11 |

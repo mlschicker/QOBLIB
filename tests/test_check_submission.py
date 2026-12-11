@@ -31,7 +31,6 @@ from check_submission import (  # noqa: E402
     POLICY_RULES,
     REQUIRED_COLUMNS,
     InstanceReport,
-    check_instance_readme,
     check_root_policy,
     check_row_policy,
     load_ai_policy_exempt,
@@ -620,40 +619,6 @@ class TestRowPolicy(unittest.TestCase):
         self.assertEqual(_rules(gap, "warning"), ["bound-claim"])
         self.assertIn("reports a bound of 12", gap.warnings[0])
         self.assertEqual(_row_findings(**{"Optimality Bound": "N/A"}).rule_hits, [])
-
-
-class TestInstanceReadme(unittest.TestCase):
-    def _dir(self, d: str, readme) -> Path:
-        tmp = Path(d)
-        if readme is not None:
-            (tmp / "README.md").write_text(readme, encoding="utf-8")
-        return tmp
-
-    def test_missing_readme_fails(self):
-        rows = [_policy_row()]
-        with tempfile.TemporaryDirectory() as d:
-            r = _report()
-            check_instance_readme("inst", self._dir(d, None), rows, r)
-        self.assertFalse(r.ok)
-        self.assertEqual(_rules(r, "error"), ["instance-readme"])
-
-    def test_generated_readme_passes_also_with_extra_prose(self):
-        rows = [_policy_row()]
-        readme = render_readme("inst", rows) + "\n## Per-run details\n\n| run | value |\n| --- | --- |\n| 1 | 10 |\n"
-        with tempfile.TemporaryDirectory() as d:
-            r = _report()
-            check_instance_readme("inst", self._dir(d, readme), rows, r)
-        self.assertEqual(r.rule_hits, [])
-
-    def test_readme_older_than_the_csv_is_flagged(self):
-        readme = render_readme("inst", [_policy_row()])
-        rows = [_policy_row(**{"Total Runtime": "99"})]
-        with tempfile.TemporaryDirectory() as d:
-            r = _report()
-            check_instance_readme("inst", self._dir(d, readme), rows, r)
-        self.assertTrue(r.ok)
-        self.assertEqual(_rules(r, "warning"), ["readme-stale"])
-        self.assertIn("Total Runtime", r.warnings[0])
 
 
 class TestReportWithRoot(unittest.TestCase):
