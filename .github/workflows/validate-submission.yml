@@ -1,39 +1,165 @@
 name: Validate Submission
 
-# Runs the authoritative submission checker (misc/ci/check_submission.py) on every
-# pull request that touches a submissions/ folder. The result is written to an
-# artifact that the companion "Comment Submission Validation" workflow turns into
-# a sticky PR comment.
+# Runs the authoritative submission checker (misc/ci/check_submission.py) on the
+# submission folders a pull request changes. The work is done by
+# misc/ci/validate_pr.py (`qoblib-validate-pr`); this file only decides WHICH code
+# is trusted to do it.
 #
-# Why the split: submissions usually come from forks, where a pull_request-triggered
-# workflow only gets a READ-ONLY token and cannot comment. This workflow safely runs
-# the (untrusted) PR code with that read-only token; the companion workflow_run
-# workflow posts the comment with write access WITHOUT checking out PR code.
+# Two triggers:
 #
-# This complements the in-browser validator on the website: the browser catches
-# format / metadata / value-range mistakes instantly, while this job additionally
-# runs the per-problem solution checkers, which a browser cannot.
+#   pull_request        Runs on every push to a PR that touches a submissions/ folder.
+#                       The result is uploaded as an artifact, and the companion
+#                       "Comment Submission Validation" workflow posts it as a sticky
+#                       comment (a fork PR only gets a read-only token here).
+#
+#   workflow_dispatch   A maintainer validates one or more PRs by number, or `all`
+#                       open PRs. Use it
+#                         * instead of approving a fork's workflow run,
+#                         * when a run expired while waiting for approval,
+#                         * after the checker changed, to re-validate open PRs.
+#                       It posts the sticky comment itself and sets a commit status
+#                       ("Validate Submission (maintainer run)") on the PR head.
+#
+# Trust model ("overlay"):
+#   The checker, the per-problem solution checkers and the instances are taken from
+#   the base branch. Only the changed submission folders are copied in from the PR,
+#   as data. A PR therefore cannot validate itself with a modified checker, and
+#   files it changes outside its submission folders are listed in the comment for
+#   review instead of being used.
+#   Exception: on `pull_request`, a PR whose author has write access (OWNER, MEMBER
+#   or COLLABORATOR) is validated as its own merge commit, so that a maintainer PR
+#   that changes the checker together with submissions is checked with that checker.
 #
 # Policy (see misc/ci/CHECKER_CONTRACT.md): a solution file must always be VALID;
 # feasibility is enforced only when the submission declares it (# Feasible Runs),
 # and optimality only when it asserts a proven optimum (Optimality Bound == objective).
+# The submission policy rules (AI disclosure, run counts, ...) are listed in
+# misc/ci/README.md.
 
 on:
   pull_request:
     paths:
       - "**/submissions/**"
+  workflow_dispatch:
+    inputs:
+      prs:
+        description: "PR numbers to validate (separated by spaces or commas), or 'all' for every open PR"
+        required: true
+        type: string
 
 permissions:
   contents: read
 
+concurrency:
+  # A new push to a PR supersedes the run for the previous push. Manual runs never
+  # cancel each other.
+  group: validate-submission-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
-  validate:
+  plan:
+    name: Select pull requests
     runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - name: Checkout PR
+      - name: Build the list of pull requests
+        id: plan
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          PRS_INPUT: ${{ inputs.prs }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const entries = [];
+            if (context.eventName === 'pull_request') {
+              const pr = context.payload.pull_request;
+              const trusted = ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(pr.author_association);
+              entries.push({
+                number: pr.number,
+                head_sha: pr.head.sha,
+                // Overlay: check out the base branch. Trusted author: the default
+                // ref of the event (the merge commit), diffed against base.sha.
+                overlay: !trusted,
+                checkout_ref: trusted ? '' : pr.base.ref,
+                diff_base: trusted ? pr.base.sha : 'HEAD',
+              });
+            } else {
+              const input = (process.env.PRS_INPUT || '').trim();
+              let numbers;
+              if (input.toLowerCase() === 'all') {
+                const open = await github.paginate(github.rest.pulls.list, {
+                  owner, repo, state: 'open', per_page: 100,
+                });
+                numbers = open.map(pr => pr.number);
+              } else {
+                const tokens = input.split(/[\s,]+/).filter(Boolean).map(t => t.replace(/^#/, ''));
+                const bad = tokens.filter(t => !/^[0-9]+$/.test(t));
+                if (bad.length || !tokens.length) {
+                  core.setFailed(`Expected PR numbers or 'all', got: ${JSON.stringify(input)}`);
+                  return;
+                }
+                numbers = [...new Set(tokens.map(Number))];
+              }
+              for (const number of numbers) {
+                const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: number });
+                if (pr.state !== 'open') {
+                  core.warning(`PR #${number} is ${pr.state}; skipped.`);
+                  continue;
+                }
+                // Manual runs always use the overlay, on the ref the workflow was started from.
+                entries.push({ number, head_sha: pr.head.sha, overlay: true, checkout_ref: '', diff_base: 'HEAD' });
+              }
+            }
+            if (!entries.length) {
+              core.setFailed('No open pull request to validate.');
+              return;
+            }
+            core.info(`Validating: ${entries.map(e => '#' + e.number).join(', ')}`);
+            core.setOutput('matrix', JSON.stringify({ include: entries }));
+
+  validate:
+    # On pull requests the check keeps its old name ("validate"), so branch
+    # protection rules that refer to it keep working.
+    name: "${{ github.event_name == 'pull_request' && 'validate' || format('Validate #{0}', matrix.number) }}"
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      PR_NUMBER: ${{ matrix.number }}
+      HEAD_SHA: ${{ matrix.head_sha }}
+      DIFF_BASE: ${{ matrix.diff_base }}
+      OVERLAY: ${{ matrix.overlay }}
+    steps:
+      - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          # Empty ref = the default of the event: the PR merge commit on
+          # pull_request, the selected branch on workflow_dispatch.
+          ref: ${{ matrix.checkout_ref }}
           fetch-depth: 0
+          # The job reads untrusted submission files, so the token is not left in
+          # the git configuration; the fetch below passes it for that one command.
+          persist-credentials: false
+
+      - name: Fetch the pull request head
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          AUTH="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          fetch() { git -c "http.${GITHUB_SERVER_URL}/.extraheader=${AUTH}" fetch --no-tags --quiet origin "$@"; }
+          # Fetch the exact commit that was planned; fall back to the PR ref (the
+          # commit is then still required to be the planned one).
+          fetch "$HEAD_SHA" \
+            || fetch "+refs/pull/${PR_NUMBER}/head:refs/remotes/pull/${PR_NUMBER}/head"
+          git cat-file -e "${HEAD_SHA}^{commit}"
 
       - name: Set up uv
         uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
@@ -60,167 +186,40 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          # Diff ONLY this PR's own changes. Two gotchas we must avoid:
-          #   * github.sha is the ephemeral merge commit (PR head merged into the
-          #     CURRENT main tip), not the PR head — so it includes whatever landed
-          #     on main since this PR opened.
-          #   * `git diff A B` is a two-dot (tree) diff, so if main advanced past
-          #     base.sha (another submission PR merged), that other PR's files show
-          #     up here and get mis-reported on this PR.
-          # Anchor to the merge base of the real PR head and its base instead, so
-          # only commits introduced by this PR are considered. Both the inline diff
-          # below and qoblib-check-bkv (which diffs base..head internally) then see
-          # the correct range. Requires fetch-depth: 0 (set on the checkout above).
-          HEAD="${{ github.event.pull_request.head.sha }}"
-          BASE="$(git merge-base "${{ github.event.pull_request.base.sha }}" "$HEAD")"
-
           OUTDIR="$GITHUB_WORKSPACE/_validation"
-          mkdir -p "$OUTDIR"
-          COMMENT="$OUTDIR/comment.md"
-          echo "${{ github.event.pull_request.number }}" > "$OUTDIR/pr-number.txt"
-
-          # Submission roots are <NN-problem>/submissions/<submission-name>.
-          # Instance directories may be nested in arbitrary subfolders below that
-          # root; the checker discovers them recursively.
-          #
-          # A PR may also DELETE or RENAME a submission root. Those paths are in the
-          # diff but no longer exist at HEAD, so handing them to the checker makes it
-          # exit 2 ("Path does not exist or is not a directory") and fails the PR for
-          # work that was intentionally removed. Keep only roots that still exist in
-          # the checked-out tree; removed ones are listed as such in the comment.
-          mapfile -t ALL_ROOTS < <(
-            git diff --name-only "$BASE" "$HEAD" \
-              | grep -E '^[0-9]{2}-[^/]+/submissions/[^/]+/' \
-              | sed -E 's#^([0-9]{2}-[^/]+/submissions/[^/]+)/.*#\1#' \
-              | sort -u
-          )
-
-          declare -a ROOTS=()
-          declare -a REMOVED_ROOTS=()
-          for root in "${ALL_ROOTS[@]:-}"; do
-            [ -n "$root" ] || continue
-            if [ -d "$root" ]; then
-              ROOTS+=("$root")
-            else
-              REMOVED_ROOTS+=("$root")
-            fi
-          done
-
-          # The comment wording lives in misc/ci/comment_template.md; this step only
-          # assembles the dynamic {{RESULTS}} / {{VERDICT}} blocks and fills it in.
-          TEMPLATE="misc/ci/comment_template.md"
-          DOC_URL="${{ github.server_url }}/${{ github.repository }}/blob/${HEAD}/misc/ci/CHECKER_CONTRACT.md"
-          RESULTS="$RUNNER_TEMP/results.md"
-          : > "$RESULTS"
-
-          # render <verdict-literal-or-@file>  → fills the template into $COMMENT.
-          render() {
-            uv run --project misc python misc/ci/render_comment.py "$TEMPLATE" \
-              "VERDICT=$1" "RESULTS=@$RESULTS" "DOC_URL=$DOC_URL" > "$COMMENT"
-          }
-
-          # Roots the PR removed (deleted outright, or renamed to a new root that is
-          # validated separately). Reported for transparency; never a failure.
-          removed_note() {
-            if [ "${#REMOVED_ROOTS[@]}" -ne 0 ]; then
-              {
-                echo "### 🗑️ Removed submission root(s) — not validated"
-                echo ""
-                for r in "${REMOVED_ROOTS[@]}"; do echo "- \`$r\`"; done
-                echo ""
-                echo "_These paths no longer exist at the PR head (deleted or renamed), so there is nothing to check._"
-                echo ""
-              } >> "$RESULTS"
-            fi
-          }
-
-          if [ "${#ROOTS[@]}" -eq 0 ]; then
-            if [ "${#REMOVED_ROOTS[@]}" -ne 0 ]; then
-              : > "$RESULTS"
-              removed_note
-            else
-              echo "_No submission directories changed — nothing to validate._" > "$RESULTS"
-            fi
-            render "### ✅ All checks passed"
-            echo "failed=0" >> "$GITHUB_OUTPUT"
-            cat "$COMMENT" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-
-          {
-            echo "Validated **${#ROOTS[@]}** submission root(s):"
-            echo ""
-          } >> "$RESULTS"
-          removed_note
-
-          FAILED=0
-          declare -a FAILED_ROOTS=()
-          for root in "${ROOTS[@]}"; do
-            echo "::group::Validating $root"
-            OUT="$RUNNER_TEMP/out.txt"
-            if uv run --project misc qoblib-check-submission "$root" > "$OUT" 2>&1; then
-              icon="✅"; status="OK"
-            else
-              icon="❌"; status="FAILED"; FAILED=1; FAILED_ROOTS+=("$root")
-            fi
-            cat "$OUT"
-            {
-              echo "### $icon \`$root\` — $status"
-              echo ""
-              echo "<details><summary>Checker output</summary>"
-              echo ""
-              echo '```'
-              cat "$OUT"
-              echo '```'
-              echo ""
-              echo "</details>"
-              echo ""
-            } >> "$RESULTS"
-            echo "::endgroup::"
-          done
-
-          # Best-known-value check (informational): reports any improvement over the
-          # current reference. It never fails the PR — the reference solutions/ files
-          # and README.md tables are regenerated automatically on merge to main by
-          # .github/workflows/update-bkv.yml.
-          echo "::group::Best-known value check"
-          BKV_OUT="$RUNNER_TEMP/bkv.txt"
-          uv run --project misc qoblib-check-bkv --warn-only --base "$BASE" --head "$HEAD" > "$BKV_OUT" 2>&1 || true
-          cat "$BKV_OUT"
-          {
-            echo "### ℹ️ Best-known value check"
-            echo ""
-            echo "<details><summary>Output</summary>"
-            echo ""
-            echo '```'
-            cat "$BKV_OUT"
-            echo '```'
-            echo ""
-            echo "</details>"
-          } >> "$RESULTS"
-          echo "::endgroup::"
-
-          if [ "$FAILED" -ne 0 ]; then
-            VERDICT="$RUNNER_TEMP/verdict.md"
-            {
-              echo "### ❌ Validation failed"
-              echo ""
-              echo "The following submission root(s) did not pass:"
-              for r in "${FAILED_ROOTS[@]}"; do echo "- \`$r\`"; done
-            } > "$VERDICT"
-            render "@$VERDICT"
+          # The checker contract is linked at the commit whose checker ran: the
+          # base branch with the overlay, otherwise the PR head.
+          if [ "$OVERLAY" = "true" ]; then
+            CHECKER_SHA="$(git rev-parse HEAD)"
           else
-            render "### ✅ All checks passed"
+            CHECKER_SHA="$HEAD_SHA"
+          fi
+          DOC_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${CHECKER_SHA}/misc/ci/CHECKER_CONTRACT.md"
+
+          ARGS=(--base "$DIFF_BASE" --head "$HEAD_SHA" --pr "$PR_NUMBER" --out "$OUTDIR" --doc-url "$DOC_URL")
+          if [ "$OVERLAY" = "true" ]; then
+            ARGS+=(--overlay)
           fi
 
-          cat "$COMMENT" >> "$GITHUB_STEP_SUMMARY"
-          echo "failed=$FAILED" >> "$GITHUB_OUTPUT"
+          uv run --project misc qoblib-validate-pr "${ARGS[@]}"
+          RC=$?
 
-      - name: Upload validation result (for the commenting workflow)
-        if: always() && github.event_name == 'pull_request'
+          if [ -f "$OUTDIR/comment.md" ]; then
+            cat "$OUTDIR/comment.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          case "$RC" in
+            0) echo "failed=0" >> "$GITHUB_OUTPUT" ;;
+            1) echo "failed=1" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::qoblib-validate-pr could not run (exit code $RC)."; exit "$RC" ;;
+          esac
+
+      - name: Upload validation result
+        if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: pr-comment
+          # "pr-comment" is the name the commenting workflow downloads for
+          # pull_request runs; manual runs upload one artifact per PR.
+          name: ${{ github.event_name == 'pull_request' && 'pr-comment' || format('pr-comment-{0}', matrix.number) }}
           path: _validation/
           if-no-files-found: ignore
           retention-days: 3
@@ -233,4 +232,85 @@ jobs:
             echo "::error::One or more submissions failed validation. See the PR comment / job summary."
             exit 1
           fi
+          if [ "${{ steps.validate.outputs.failed }}" != "0" ]; then
+            echo "::error::The validation did not complete."
+            exit 1
+          fi
           echo "All changed submissions passed validation. ✅"
+
+  report:
+    # Manual runs only: post the sticky comment and a commit status on each PR.
+    # (pull_request runs are reported by validate-submission-comment.yml, because a
+    # fork PR has no write token.) This job never checks out or runs PR content; it
+    # only relays the artifacts written by the trusted checker above.
+    name: Report to the pull requests
+    needs: [plan, validate]
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+    steps:
+      - name: Download validation results
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: pr-comment-*
+          path: results
+        continue-on-error: true
+
+      - name: Post comments and commit statuses
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          PLAN: ${{ needs.plan.outputs.matrix }}
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const { owner, repo } = context.repo;
+            const marker = '<!-- qoblib-validation -->';
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const planned = JSON.parse(process.env.PLAN).include;
+
+            for (const entry of planned) {
+              const dir = path.join('results', `pr-comment-${entry.number}`);
+              const resultFile = path.join(dir, 'result.json');
+              const commentFile = path.join(dir, 'comment.md');
+              let state, description;
+              if (!fs.existsSync(resultFile) || !fs.existsSync(commentFile)) {
+                // The validation job crashed before it could write a result.
+                state = 'error';
+                description = 'The validation did not complete';
+              } else {
+                const result = JSON.parse(fs.readFileSync(resultFile, 'utf8'));
+                // Only relay a result that belongs to the planned PR and commit.
+                if (result.pr !== entry.number || result.head_sha !== entry.head_sha) {
+                  core.warning(`Result for #${entry.number} does not match the plan; skipped.`);
+                  continue;
+                }
+                if (result.roots.length === 0 && result.removed.length === 0) {
+                  core.info(`#${entry.number} changes no submission folder; nothing to report.`);
+                  continue;
+                }
+                const body = fs.readFileSync(commentFile, 'utf8');
+                const comments = await github.paginate(github.rest.issues.listComments, {
+                  owner, repo, issue_number: entry.number, per_page: 100,
+                });
+                const existing = comments.find(c => c.body && c.body.includes(marker));
+                if (existing) {
+                  await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+                } else {
+                  await github.rest.issues.createComment({ owner, repo, issue_number: entry.number, body });
+                }
+                const failedRoots = result.roots.filter(r => !r.ok).length;
+                state = result.failed ? 'failure' : 'success';
+                description = result.failed
+                  ? `${failedRoots} of ${result.roots.length} submission folder(s) failed`
+                  : `${result.roots.length} submission folder(s) passed`;
+              }
+              await github.rest.repos.createCommitStatus({
+                owner, repo, sha: entry.head_sha, state, description,
+                context: 'Validate Submission (maintainer run)', target_url: runUrl,
+              });
+              core.info(`#${entry.number}: ${state} (${description})`);
+            }

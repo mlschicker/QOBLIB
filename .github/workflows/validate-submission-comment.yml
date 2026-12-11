@@ -1,11 +1,14 @@
 name: Comment Submission Validation
 
 # Companion to "Validate Submission". That workflow runs on `pull_request` with a
-# read-only token (so it can safely build and run untrusted fork code) and uploads
+# read-only token (so it can safely handle untrusted fork content) and uploads
 # the rendered comment as an artifact. This workflow runs in the BASE repository
 # context via `workflow_run`, so it has a write token and can post the comment on
-# fork PRs — and it never checks out or executes any PR code, only the trusted
-# artifact (comment body + PR number).
+# fork PRs — and it never checks out or executes any PR code, only the artifact
+# (comment body + PR number).
+#
+# Manual (`workflow_dispatch`) runs of "Validate Submission" are not handled here:
+# they run in the base repository already and report through their own `report` job.
 
 on:
   workflow_run:

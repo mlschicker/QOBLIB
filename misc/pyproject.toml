@@ -38,17 +38,18 @@ qoblib-build-site = "build_site:main"
 qoblib-update-bkv = "update_bkv:main"
 qoblib-check-bkv = "check_bkv_updates:main"
 qoblib-check-submission = "check_submission:main"
+qoblib-validate-pr = "validate_pr:main"
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
-# The installable code lives under ci/: the ``site_builder`` package plus the four
-# single-file CLI entry points. tools/ scripts are standalone (PEP 723) and are
+# The installable code lives under ci/: the ``site_builder`` package plus the
+# single-file CLI entry points (and render_comment, which validate_pr imports). tools/ scripts are standalone (PEP 723) and are
 # intentionally not packaged here.
 [tool.setuptools]
 package-dir = { "" = "ci" }
-py-modules = ["build_site", "update_bkv", "check_bkv_updates", "check_submission"]
+py-modules = ["build_site", "update_bkv", "check_bkv_updates", "check_submission", "validate_pr", "render_comment"]
 
 [tool.setuptools.packages.find]
 where = ["ci"]
