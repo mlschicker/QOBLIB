@@ -365,7 +365,7 @@ class BuildSiteTests(unittest.TestCase):
     def test_submission_establishes_status(self) -> None:
         """A feasible submission sets the instance status even without a
         reference-solution marker: objective == optimality bound → optimal;
-        a feasible value alone → best-known; nothing → open."""
+        a value in the records table → best-known; nothing → open."""
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
@@ -385,10 +385,19 @@ class BuildSiteTests(unittest.TestCase):
             "Problem": "ms_03_050_002", "Submitter": "A", "Date": "2026-01-01",
             "Best Objective Value": "42", "Optimality Bound": "40", "# Feasible Runs": "1",
         }])
+        # The updater recorded _002 as best known, credited to that submission.
+        (problem / "solutions").mkdir()
+        (problem / "solutions" / "records.csv").write_text(
+            "instance,value,status,source,date\n"
+            "ms_03_050_002,42,best_known,20260101_S,2026-01-01\n",
+            encoding="utf-8",
+        )
         # _003: no submission and no reference solution → stays open.
         out = root / "_site"
         build_site(out=out, root=root, copy_static=False, built_at="2026-01-01T00:00:00Z")
         insts = {i["name"]: i for i in self.load(out, "data", "problems", "01", "instances.json")["instances"]}
+        self.assertEqual(insts["ms_03_050_002"]["best_value"], 42)
+        self.assertEqual(insts["ms_03_050_002"]["best_source_label"], "Best submission")
         self.assertEqual(insts["ms_03_050_001"]["status"], "optimal")
         self.assertTrue(insts["ms_03_050_001"]["best_is_optimal"])
         self.assertEqual(insts["ms_03_050_002"]["status"], "best_known")
@@ -397,6 +406,33 @@ class BuildSiteTests(unittest.TestCase):
         self.assertEqual(meta["solved_count"], 1)
         self.assertEqual(meta["best_known_count"], 1)
         self.assertEqual(meta["open_count"], 1)
+
+    def test_best_value_comes_from_records(self) -> None:
+        """A submission claiming a better value than the records table (e.g.
+        without a solution file) does not change the best value or its credit."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        (root / "website" / "assets").mkdir(parents=True)
+        (root / "website" / "index.html").write_text("<title>x</title>\n", encoding="utf-8")
+        problem = root / "07-independentset"
+        (problem / "instances").mkdir(parents=True)
+        (problem / "solutions").mkdir()
+        (problem / "instances" / "g1.gph").write_text("p 2 1\ne 1 2\n", encoding="utf-8")
+        (problem / "solutions" / "g1.bst.sol").write_text("1\n", encoding="utf-8")
+        (problem / "solutions" / "records.csv").write_text(
+            "instance,value,status,source,date\ng1,1,best_known,reference,\n",
+            encoding="utf-8",
+        )
+        _write_summary_csv(problem / "submissions" / "20260101_S" / "g1" / "g1_summary.csv", [{
+            "Problem": "g1", "Submitter": "A", "Date": "2026-01-01",
+            "Best Objective Value": "5", "Optimality Bound": "N/A", "# Feasible Runs": "1",
+        }])
+        out = root / "_site"
+        build_site(out=out, root=root, copy_static=False, built_at="2026-01-01T00:00:00Z")
+        insts = {i["name"]: i for i in self.load(out, "data", "problems", "07", "instances.json")["instances"]}
+        self.assertEqual(insts["g1"]["best_value"], 1)
+        self.assertEqual(insts["g1"]["best_source_label"], "Reference solution")
 
     def test_public_api_exposed(self) -> None:
         for name in ("build_site", "build_data", "copy_static_frontend", "config"):
