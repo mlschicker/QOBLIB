@@ -10,7 +10,7 @@
 # Env overrides:
 #   BASE, HEAD    git refs the `validate` diff runs against
 #                 (default: BASE=merge-base(origin/main,HEAD), HEAD=HEAD)
-#   CHECK_ARGS    extra args to qoblib-check-submission
+#   CHECK_ARGS    extra args to qoblib-validate-pr
 #                 (default: --no-check → fast structural pass, skips the Rust
 #                  per-problem solution checkers; set CHECK_ARGS="" for the full
 #                  check, which requires cargo + each problem's check/ project)
@@ -43,30 +43,14 @@ run_bkv() {     # .github/workflows/update-bkv.yml (non-destructive: --check wri
   "${UV[@]}" qoblib-update-bkv --check || rc=1
 }
 
-run_validate() {  # .github/workflows/validate-submission.yml
+run_validate() {  # .github/workflows/validate-submission.yml (in-place mode: your tree as it is)
   local base head
   base="${BASE:-$(git merge-base origin/main HEAD 2>/dev/null || git rev-parse HEAD~1)}"
   head="${HEAD:-$(git rev-parse HEAD)}"
   step "validate: changed submission roots in ${base:0:8}..${head:0:8}"
-  # Portable read into an array (macOS ships bash 3.2, which lacks `mapfile`).
-  ROOTS=()
-  while IFS= read -r line; do [ -n "$line" ] && ROOTS+=("$line"); done < <(
-    git diff --name-only "$base" "$head" \
-      | grep -E '^[0-9]{2}-[^/]+/submissions/[^/]+/' \
-      | sed -E 's#^([0-9]{2}-[^/]+/submissions/[^/]+)/.*#\1#' | sort -u
-  )
-  if [ "${#ROOTS[@]}" -eq 0 ]; then
-    echo "  (none — nothing to validate; try: CHECK_ARGS=--no-check misc/ci/local-ci.sh validate)"
-  else
-    # shellcheck disable=SC2206
-    local extra=(${CHECK_ARGS---no-check})
-    for root in "${ROOTS[@]}"; do
-      step "validate: $root"
-      "${UV[@]}" qoblib-check-submission "$root" "${extra[@]}" || rc=1
-    done
-  fi
-  step "validate: best-known-value check (informational)"
-  "${UV[@]}" qoblib-check-bkv --warn-only --base "$base" --head "$head" || true
+  # shellcheck disable=SC2206
+  local extra=(${CHECK_ARGS---no-check})
+  "${UV[@]}" qoblib-validate-pr --base "$base" --head "$head" "${extra[@]}" || rc=1
 }
 
 case "${1:-all}" in

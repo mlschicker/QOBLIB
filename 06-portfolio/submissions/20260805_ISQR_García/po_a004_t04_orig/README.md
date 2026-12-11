@@ -9,7 +9,7 @@ This directory contains the submission for the problem **po_a004_t04_orig**.
 | Affiliation | [1] Global Data Quantum, Gran Vía de Don Diego López de Haro, 1, 48001 Bilbo, Bizkaia, Spain |
 | Date | 2026-08-05 |
 | ====== |  |
-| Reference | This submission builds on the ISQR post-processing routine introduced in [I. de León et al., arXiv:2512.22001 (2025)](https://arxiv.org/abs/2512.22001) and applies it to a random sample. ISQR adapts the SQD method to QUBO problems; its extension to the QOBLIB formulation is straightforward. The QUBO follows the model in `06-portfolio/info/model_setting.pdf`, with risk factor λ = 2e-05 and constraint penalty P = 1.0. Full ISQR hyperparameters and the variable mapping are documented in the submission-root README ([../README.md](../README.md)). |
+| Reference | This submission builds on the ISQR post-processing routine introduced in I. de León et al., arXiv:2512.22001 (2025), https://arxiv.org/abs/2512.22001, applied to a random sample. ISQR adapts the SQD method to QUBO problems; its extension to the QOBLIB formulation is straightforward. The QUBO follows 06-portfolio/info/model_setting.pdf, with risk factor λ = 2e-05 and constraint penalty P = 1.0. Full hyperparameters and variable mapping are in the submission-root README. |
 | Best Objective Value | N/A |
 | Optimality Bound | N/A |
 | ====== |  |
@@ -39,4 +39,4 @@ This directory contains the submission for the problem **po_a004_t04_orig**.
 | QPU Runtime | N/A |
 | Other HW Runtime | N/A |
 | ====== |  |
-| Remarks | Solution file is in the canonical QOBLIB position-line format (`instance`/`budget`/`lambda`/`objective` headers + `period symbol long short` lines), obtained by decoding the raw ISQR bitstring using the variable encoding described in the submission-root README; the bitstring itself is kept as a comment in the `.sol` file. The bitstring selected is the one with the best (lowest) raw QUBO cost among the sampled runs (-248.0131387084199, incl. constraint-penalty term `P=1.0`, not directly comparable to other QOBLIB submissions); that solution is, however, **INFEASIBLE**: total long+short units exceed budget B=4 in every period (7, 5, 10, 11). No canonical objective is reported. |
+| Remarks | Solution file is in the canonical QOBLIB position-line format, obtained by decoding the raw ISQR bitstring using the variable encoding described in the submission-root README; the bitstring itself is kept as a comment in the .sol file. The bitstring selected is the one with the best (lowest) raw QUBO cost among the sampled runs (-248.0131387084199, incl. constraint-penalty term P=1.0, not directly comparable to other QOBLIB submissions); that solution is, however, INFEASIBLE: total long+short units exceed budget B=4 in every period (7, 5, 10, 11). No canonical objective is reported. |

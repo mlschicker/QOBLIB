@@ -29,9 +29,13 @@ Checks for each instance directory:
       <instance>_summary.csv
       <instance>_solution.<ext>
         OR a "solutions/" directory with files named <instance>_solution_<N>.<ext> (N=1.., consecutive)
+      README.md  (generated from the CSV on main; see generate_readmes.py)
     Optional files:
       <instance>_objective_time_series.json
-      README.md  (can be auto-generated to pretty-print the CSV)
+  - The submission root holds a README.md with an "AI disclosure" section (AI_POLICY.md).
+  - Submission policy rules from CONTRIBUTING.md (see POLICY_RULES below): required fields,
+    at least 5 runs for stochastic algorithms, consistent run counts and runtimes, a
+    reference link. Findings are tagged with the rule id, e.g. "ERROR: [min-runs] ...".
 
   - CSV header exactly matches the required columns (order-sensitive).
   - CSV must have at least one data row. By default, we verify `Problem` == <instance>.
@@ -69,6 +73,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import json
 import re
 import sys
@@ -77,6 +82,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Iterable
 import subprocess
+import datetime
+import unicodedata
 import fnmatch
 import gzip
 import os
@@ -127,6 +134,58 @@ EXIT_CODE_LABELS = {
     EXIT_USAGE:        "USAGE",
 }
 
+# ---------------------------------------------------------------------------
+# Submission policy rules (CONTRIBUTING.md, AI_POLICY.md).
+#
+# These are the mechanical points of the contribution guidelines. Each finding is
+# tagged with its rule id, e.g. ``ERROR: [min-runs] ...``. "error" rules fail the
+# submission; "warning" rules are reported for the reviewer to decide. Every rule
+# applies to every submission. The one exception: submissions listed in
+# AI_POLICY_EXEMPT_FILE were merged before the AI policy and need no AI disclosure.
+# ---------------------------------------------------------------------------
+POLICY_RULES: Dict[str, Tuple[str, str]] = {
+    "instance-readme": ("error",
+        "Every instance directory has a README.md generated from its summary CSV "
+        "(qoblib-generate-readmes)."),
+    "readme-stale": ("error",
+        "The instance README.md is exactly what qoblib-generate-readmes writes for the summary "
+        "CSV: change the CSV, then regenerate; do not edit the README."),
+    "ai-disclosure": ("error",
+        "The README.md at the submission root has an 'AI disclosure' section that declares "
+        "one of none / assisted / generated (AI_POLICY.md)."),
+    "required-field": ("error",
+        "Submitter, Affiliation, Date, Algorithm Type, Paradigm, # Runs, Hardware "
+        "Specifications and Total Runtime are filled in."),
+    "reference": ("warning",
+        "Reference links to a paper, a code repository or detailed documentation."),
+    "min-runs": ("error",
+        "A stochastic algorithm reports at least 5 runs."),
+    "run-counts": ("error",
+        "# Feasible Runs <= # Runs and # Successful Runs <= # Feasible Runs."),
+    "tts-missing": ("warning",
+        "Time to Solution is reported."),
+    "tts-exceeds-total": ("error",
+        "Time to Solution does not exceed Total Runtime (both are averages over all runs)."),
+    "date-future": ("error",
+        "Date is not in the future (it decides who is credited with a best-known value)."),
+    "bound-claim": ("warning",
+        "An Optimality Bound is not verified automatically: the reviewer checks the solver "
+        "log or other evidence for it."),
+}
+
+# Submissions merged before the AI policy (commit 8d0104f5, 2026-10-13). They are
+# the only exception to any rule, and only to "ai-disclosure". The list is fixed:
+# it must not grow.
+AI_POLICY_EXEMPT_FILE = Path(__file__).resolve().parent / "ai_policy_exempt.txt"
+
+MIN_STOCHASTIC_RUNS = 5
+POLICY_REQUIRED_FIELDS = (
+    "Submitter", "Affiliation", "Date", "Algorithm Type", "Paradigm", "# Runs",
+    "Hardware Specifications", "Total Runtime",
+)
+AI_LABELS = ("none", "assisted", "generated")
+ROOT_REPORT_NAME = "submission root"
+
 OBJECTIVE_TS_BASENAME = "_objective_time_series.json"
 SUMMARY_CSV_SUFFIX   = "_summary.csv"
 SOLUTION_SINGLE_RE   = r"^{inst}_solution\.(?P<ext>[^./\\]+)$"
@@ -152,6 +211,9 @@ class InstanceReport:
     csv_rows: int = 0
     solutions: List[Path] = field(default_factory=list)
     checker_results: List[CheckerResult] = field(default_factory=list)
+    # (level, rule id) for every policy-rule finding; lets callers build a digest
+    # ("min-runs: 12 instances") without parsing the message text.
+    rule_hits: List[Tuple[str, str]] = field(default_factory=list)
 
     def fail(self, msg: str) -> None:
         self.ok = False
@@ -162,6 +224,19 @@ class InstanceReport:
 
     def info(self, msg: str) -> None:
         self.messages.append(f"INFO: {msg}")
+
+    def policy(self, rule: str, msg: str) -> None:
+        """Record a finding of the submission policy rule ``rule`` (see POLICY_RULES).
+
+        The rule's level decides whether this fails the instance or only warns.
+        """
+        level = POLICY_RULES[rule][0]
+        self.rule_hits.append((level, rule))
+        if level == "error":
+            self.ok = False
+            self.messages.append(f"ERROR: [{rule}] {msg}")
+        else:
+            self.warnings.append(f"WARNING: [{rule}] {msg}")
 
 
 def find_instance_dirs(root: Path, pattern: Optional[str]) -> List[Path]:
@@ -431,6 +506,29 @@ def validate_objective_time_series(
         report.fail(f"{ts_path.name}: invalid JSON: {e}")
 
 
+def is_readme_instance_dir(submission_root: Path, inst_dir: Path) -> bool:
+    """True for ``<instance>/`` holding ``<instance>_summary.csv`` below the submission root.
+
+    Only these get a generated README.md. The submission root itself never does:
+    its README.md is written by the submitter (09-routing keeps a
+    ``campaign_summary.csv`` in a submission root).
+    """
+    return (inst_dir.resolve() != submission_root.resolve()
+            and (inst_dir / f"{inst_dir.name}{SUMMARY_CSV_SUFFIX}").is_file())
+
+
+def expected_readme(inst_dir: Path) -> Optional[str]:
+    """The README.md text generated from ``<instance>_summary.csv``; None without data rows.
+
+    This is the single definition of the generated README: ``--generate-readme``,
+    ``qoblib-generate-readmes`` and the readme rules all use it.
+    """
+    csv_path = inst_dir / f"{inst_dir.name}{SUMMARY_CSV_SUFFIX}"
+    text = csv_path.read_text(encoding="utf-8-sig")
+    rows = list(csv.DictReader(io.StringIO(text)))
+    return render_readme(inst_dir.name, rows) if rows else None
+
+
 def generate_readme_from_csv(instance: str, inst_dir: Path, rows: List[Dict[str,str]], report: InstanceReport) -> None:
     """Create/overwrite README.md with a transposed Markdown table from the CSV.
 
@@ -440,7 +538,35 @@ def generate_readme_from_csv(instance: str, inst_dir: Path, rows: List[Dict[str,
     Inserts empty table rows between selected field pairs for visual grouping.
     """
     readme_path = inst_dir / "README.md"
+    text = expected_readme(inst_dir) if (inst_dir / f"{instance}{SUMMARY_CSV_SUFFIX}").is_file() else None
+    readme_path.write_text(text if text is not None else render_readme(instance, rows), encoding="utf-8")
+    report.info(f"README.md generated from CSV ({readme_path.name}).")
 
+
+def check_instance_readme(submission_root: Path, inst_dir: Path, report: InstanceReport) -> None:
+    """The instance README.md must exist and equal the generated text exactly."""
+    if not is_readme_instance_dir(submission_root, inst_dir):
+        return
+    try:
+        want = expected_readme(inst_dir)
+    except (OSError, UnicodeDecodeError, csv.Error):
+        return  # the CSV itself is reported by validate_csv
+    if want is None:
+        return
+    try:
+        where = submission_root.resolve().relative_to(Path.cwd().resolve())
+    except ValueError:
+        where = submission_root
+    fix = f"Regenerate it with: uv run --project misc qoblib-generate-readmes {where}"
+    readme = inst_dir / "README.md"
+    if not readme.is_file():
+        report.policy("instance-readme", f"README.md is missing. {fix}")
+    elif readme.read_text(encoding="utf-8", errors="replace") != want:
+        report.policy("readme-stale", f"README.md does not match the summary CSV. {fix}")
+
+
+def render_readme(instance: str, rows: List[Dict[str,str]]) -> str:
+    """The README.md text that ``--generate-readme`` writes for ``rows``."""
     if not rows:
         raise ValueError("No CSV rows provided to generate README.")
     # Preserve column order as found in the first row; if other rows introduce new keys, append them in first-seen order
@@ -492,13 +618,173 @@ def generate_readme_from_csv(instance: str, inst_dir: Path, rows: List[Dict[str,
             cells.append(v)
         body_lines.append("| " + " | ".join(cells) + " |")
 
-    md = (
+    return (
         f"# Submission for {instance}\n\n"
         f"This directory contains the submission for the problem **{instance}**.\n\n"
         + header + sep + "\n".join(body_lines) + "\n"
     )
-    readme_path.write_text(md, encoding="utf-8")
-    report.info(f"README.md generated from CSV ({readme_path.name}).")
+
+
+# ---------------------------------------------------------------------------
+# Submission policy rules (see POLICY_RULES)
+# ---------------------------------------------------------------------------
+
+def _blank(value: Optional[str]) -> bool:
+    """True for an empty cell or an explicit 'N/A'."""
+    return (value or "").strip().upper() in {"", "N/A", "NA"}
+
+
+_AI_HEADING_RE = re.compile(
+    r"^#{1,6}\s*AI(?:[\s-]+(?:use|usage))?[\s-]+(?:disclosure|declaration)\b.*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+_AI_LABEL_RE = re.compile(r"\b(" + "|".join(AI_LABELS) + r")\b", re.IGNORECASE)
+_AI_QUOTED_LABEL_RE = re.compile(r"`(" + "|".join(AI_LABELS) + r")`", re.IGNORECASE)
+_LINK_RE = re.compile(r"https?://\S+|\bdoi:\s*10\.\d{4,}|\barxiv:\s*\d{4}\.\d{4,}", re.IGNORECASE)
+
+
+def parse_ai_disclosure(readme_text: str) -> Tuple[bool, Optional[str]]:
+    """Find the AI disclosure in a submission-root README.
+
+    Returns ``(section_found, label)``. The section is a heading such as
+    ``## AI disclosure`` (also "AI-use disclosure", "AI declaration"); the label is
+    the first of none / assisted / generated in its opening lines, preferring a
+    back-quoted one (`` `assisted` ``). ``label`` is None when the section does not
+    name one.
+    """
+    heading = _AI_HEADING_RE.search(readme_text)
+    if not heading:
+        return False, None
+    body = readme_text[heading.end():]
+    next_heading = re.search(r"^#{1,6}\s", body, re.MULTILINE)
+    if next_heading:
+        body = body[:next_heading.start()]
+    opening = "\n".join([ln for ln in body.splitlines() if ln.strip()][:3])
+    match = _AI_QUOTED_LABEL_RE.search(opening) or _AI_LABEL_RE.search(opening)
+    return True, (match.group(1).lower() if match else None)
+
+
+def load_ai_policy_exempt(path: Path = AI_POLICY_EXEMPT_FILE) -> set:
+    """Submission folders (``NN-problem/submissions/<name>``) exempt from the AI disclosure."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return set()
+    return {unicodedata.normalize("NFC", ln.strip())
+            for ln in lines if ln.strip() and not ln.lstrip().startswith("#")}
+
+
+def submission_key(root: Path) -> str:
+    """``NN-problem/submissions/<name>`` for a submission root, as in AI_POLICY_EXEMPT_FILE."""
+    root = root.resolve()
+    return unicodedata.normalize("NFC", f"{root.parent.parent.name}/{root.parent.name}/{root.name}")
+
+
+def check_root_policy(root: Path, exempt: Optional[set] = None) -> InstanceReport:
+    """Rules about the submission as a whole (currently the AI disclosure).
+
+    ``exempt`` defaults to the list in AI_POLICY_EXEMPT_FILE.
+    """
+    report = InstanceReport(instance=ROOT_REPORT_NAME, path=root)
+    if exempt is None:
+        exempt = load_ai_policy_exempt()
+    if submission_key(root) in exempt:
+        report.info("AI disclosure: not required (merged before the AI policy).")
+        return report
+    readme = root / "README.md"
+    hint = ("It needs a section '## AI disclosure' that starts with one of: "
+            "none, assisted, generated (see AI_POLICY.md).")
+    if not readme.is_file():
+        report.policy("ai-disclosure", f"There is no README.md at the submission root. {hint}")
+        return report
+    found, label = parse_ai_disclosure(readme.read_text(encoding="utf-8", errors="replace"))
+    if not found:
+        report.policy(
+            "ai-disclosure",
+            f"The README.md at the submission root has no 'AI disclosure' section. {hint}",
+        )
+    elif label is None:
+        report.policy(
+            "ai-disclosure",
+            "The 'AI disclosure' section does not start with one of: none, assisted, generated.",
+        )
+    else:
+        report.info(f"AI disclosure: {label}.")
+    return report
+
+
+def check_row_policy(
+    rows: List[Dict[str, str]], report: InstanceReport,
+    today: Optional[datetime.date] = None,
+) -> None:
+    """Per-row guideline rules that need no solution file (see POLICY_RULES)."""
+    today = today or datetime.datetime.now(datetime.timezone.utc).date()
+    for i, row in enumerate(rows, start=1):
+        def cell(col: str) -> str:
+            return (row.get(col) or "").strip()
+
+        missing = [col for col in POLICY_REQUIRED_FIELDS if _blank(cell(col))]
+        if missing:
+            report.policy("required-field", f"Row {i}: required field(s) left empty: {', '.join(missing)}.")
+
+        reference = cell("Reference")
+        if _blank(reference):
+            report.policy("reference", f"Row {i}: no Reference given.")
+        elif not _LINK_RE.search(reference):
+            report.policy(
+                "reference",
+                f"Row {i}: Reference is not a link to a paper, repository or documentation: '{reference[:80]}'.",
+            )
+
+        runs = _parse_count(cell("# Runs"))
+        feasible = _parse_count(cell("# Feasible Runs"))
+        successful = _parse_count(cell("# Successful Runs"))
+        if cell("Algorithm Type") == "Stochastic" and runs is not None and runs < MIN_STOCHASTIC_RUNS:
+            report.policy(
+                "min-runs",
+                f"Row {i}: a stochastic algorithm needs at least {MIN_STOCHASTIC_RUNS} runs, found # Runs = {runs}.",
+            )
+        if runs is not None and feasible is not None and feasible > runs:
+            report.policy("run-counts", f"Row {i}: # Feasible Runs ({feasible}) exceeds # Runs ({runs}).")
+        if feasible is not None and successful is not None and successful > feasible:
+            report.policy(
+                "run-counts",
+                f"Row {i}: # Successful Runs ({successful}) exceeds # Feasible Runs ({feasible}).",
+            )
+
+        total = _parse_number(cell("Total Runtime"))
+        tts = _parse_number(cell("Time to Solution"))
+        if tts is None:
+            # Nothing to time when the run found no feasible solution.
+            if feasible is None or feasible > 0:
+                report.policy("tts-missing", f"Row {i}: Time to Solution is not reported.")
+        elif total is not None and tts > total * (1 + 1e-6) + 1e-9:
+            report.policy(
+                "tts-exceeds-total",
+                f"Row {i}: Time to Solution ({tts:g}) exceeds Total Runtime ({total:g}); "
+                "both are averages over all runs.",
+            )
+
+        bound = _parse_number(cell("Optimality Bound"))
+        if bound is not None:
+            objective = _parse_number(cell("Best Objective Value"))
+            proves = objective is not None and abs(objective - bound) <= 1e-9 * max(1.0, abs(objective))
+            what = "claims a proven optimum" if proves else f"reports a bound of {bound:g}"
+            report.policy(
+                "bound-claim",
+                f"Row {i}: the submission {what}. Bounds are not verified automatically: "
+                "the README should name the solver and point to its log.",
+            )
+
+        date_val = cell("Date")
+        if re.match(r"^\d{4}-\d{2}-\d{2}$", date_val):
+            try:
+                parsed = datetime.date.fromisoformat(date_val)
+            except ValueError:
+                parsed = None
+            # One day of slack for time zones.
+            if parsed is not None and parsed > today + datetime.timedelta(days=1):
+                report.policy("date-future", f"Row {i}: Date {date_val} is in the future.")
 
 
 # ---------------------------------------------------------------------------
@@ -850,12 +1136,19 @@ def apply_checker_policy(
                     "because the submission makes no optimality claim.")
 
 
-def print_report(reports: List[InstanceReport], quiet: bool=False) -> None:
+def print_report(
+    reports: List[InstanceReport], quiet: bool=False, root_report: Optional[InstanceReport]=None,
+) -> None:
+    """Print one block per instance, preceded by the submission-root block if given.
+
+    ``root_report`` (from :func:`check_root_policy`) is not an instance: it is left
+    out of the instance counts, but a failure in it fails the submission.
+    """
     total = len(reports)
     passed = sum(1 for r in reports if r.ok)
     failed = total - passed
 
-    for r in reports:
+    for r in ([root_report] if root_report is not None else []) + list(reports):
         if quiet and r.ok:
             continue
         banner = f"[{r.instance}] {'OK' if r.ok else 'FAILED'}"
@@ -882,7 +1175,9 @@ def print_report(reports: List[InstanceReport], quiet: bool=False) -> None:
         print()
 
     print(f"Summary: {passed}/{total} instances passed, {failed} failed.")
-    if failed > 0:
+    if root_report is not None and not root_report.ok:
+        print("The submission root failed (see the first block).")
+    if failed > 0 or (root_report is not None and not root_report.ok):
         print("Overall: FAILED")
     else:
         print("Overall: OK")
@@ -923,17 +1218,16 @@ def validate_instance(
     minimize = _problem_minimizes(submission_root)
     validate_objective_time_series(instance, inst_dir, report, minimize=minimize)
 
-    # 4) README.md (optional or generate)
-    readme_path = inst_dir / "README.md"
+    # 4) README.md (on request) and the guideline rules
     if args.generate_readme and rows:
         try:
             generate_readme_from_csv(instance, inst_dir, rows, report)
             report.info("README.md generated successfully.")
         except Exception as e:
             report.fail(f"Failed to generate README.md: {e}")
-    else:
-        if not readme_path.exists():
-            report.info("README.md not present (optional).")
+    check_instance_readme(submission_root, inst_dir, report)
+    if rows:
+        check_row_policy(rows, report)
 
     # 5) Auto per-problem checker (default; disabled by --no-check)
     if not args.no_check and solutions:
@@ -1040,10 +1334,11 @@ def main() -> None:
                 print("WARNING: no instance subdirectories found in this submission.\n")
                 empty_submissions.append(rel)
                 continue
-            print_report(reports, quiet=args.quiet)
+            root_report = check_root_policy(sroot)
+            print_report(reports, quiet=args.quiet, root_report=root_report)
             grand_total += len(reports)
             grand_pass += sum(1 for r in reports if r.ok)
-            if not all(r.ok for r in reports):
+            if not root_report.ok or not all(r.ok for r in reports):
                 failed_submissions.append(rel)
 
         print("\n" + "=" * 70)
@@ -1066,10 +1361,11 @@ def main() -> None:
         print("No instance subdirectories found matching criteria.", file=sys.stderr)
         sys.exit(2)
 
-    print_report(reports, quiet=args.quiet)
+    root_report = check_root_policy(root)
+    print_report(reports, quiet=args.quiet, root_report=root_report)
 
     # Nonzero exit on any failure
-    sys.exit(0 if all(r.ok for r in reports) else 1)
+    sys.exit(0 if root_report.ok and all(r.ok for r in reports) else 1)
 
 
 if __name__ == "__main__":
