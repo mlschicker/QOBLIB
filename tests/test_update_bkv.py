@@ -38,14 +38,18 @@ from site_builder.solutions import load_reference_map  # noqa: E402
 INST = "network05"
 
 
-def _write_summary(inst_dir: Path, inst: str, date: str, value: int, proven: bool) -> None:
+def _write_summary(inst_dir: Path, inst: str, date: str, value: int, proven: bool,
+                   tts: float | None = None, bound: int | None = None) -> None:
     row = {col: "N/A" for col in REQUIRED_COLUMNS}
+    if bound is None and proven:
+        bound = value
     row.update({
         "Problem": inst,
         "Submitter": "Jane Doe",
         "Date": date,
         "Best Objective Value": str(value),
-        "Optimality Bound": str(value) if proven else "N/A",
+        "Optimality Bound": "N/A" if bound is None else str(bound),
+        "Time to Solution": "N/A" if tts is None else str(tts),
         "# Runs": "5",
         "# Feasible Runs": "5",
     })
@@ -71,6 +75,11 @@ class _Problem:
     def record(self, inst: str) -> dict:
         return load_records(self.problem)[inst]
 
+    def credit(self, inst: str) -> dict:
+        """The value and first-finder columns of a record."""
+        rec = self.record(inst)
+        return {k: rec[k] for k in ("value", "status", "source", "date")}
+
     def files(self, inst: str) -> list[str]:
         return sorted(p.name for p in (self.problem / "solutions").glob(f"{inst}.*"))
 
@@ -87,10 +96,14 @@ class _Network(_Problem):
         (self.problem / "solutions" / f"{INST}.{marker}.sol").write_text(
             f"# Objective value = {value}\nz {value}\n", encoding="utf-8")
 
-    def submission(self, name: str, date: str, value: int, proven: bool = False) -> None:
+    def submission(self, name: str, date: str, value: int, proven: bool = False,
+                   tts: float | None = None, bound: int | None = None,
+                   solution: bool = True) -> None:
         inst_dir = self.problem / "submissions" / name / INST
         inst_dir.mkdir(parents=True)
-        _write_summary(inst_dir, INST, date, value, proven)
+        _write_summary(inst_dir, INST, date, value, proven, tts=tts, bound=bound)
+        if not solution:
+            return
         (inst_dir / f"{INST}_solution.sol").write_text(
             f"# Objective value = {value}\n# from {name}\nz {value}\n", encoding="utf-8")
 
@@ -122,7 +135,7 @@ class AttributionTests(_TempRoot):
         changed, _ = self.repo.run()
         self.assertTrue(changed)
         first = self.repo.record(INST)
-        self.assertEqual(first, {"value": 90.0, "status": "optimal",
+        self.assertEqual(self.repo.credit(INST), {"value": 90.0, "status": "optimal",
                                  "source": "20260201_Exact_Doe", "date": "2026-02-01"})
         # The winning file is now the optimal reference file ...
         self.assertEqual(self.repo.files(INST), [f"{INST}.opt.sol"])
@@ -137,8 +150,10 @@ class AttributionTests(_TempRoot):
         self.repo.submission("20260301_Exact_Roe", "2026-03-01", 90, proven=True)
 
         self.repo.run()
-        self.assertEqual(self.repo.record(INST),
+        self.assertEqual(self.repo.credit(INST),
                          {"value": 90.0, "status": "optimal", "source": "reference", "date": ""})
+        # The curated optimum predates the submissions: the later proof is not credited.
+        self.assertEqual(self.repo.record(INST)["proved_by"], "reference")
         self.assertStable(self.repo)
 
     def test_earlier_dated_submission_takes_over_a_submission_credit(self) -> None:
@@ -165,8 +180,9 @@ class AttributionTests(_TempRoot):
         shutil.rmtree(self.repo.problem / "submissions" / "20260201_Exact_Doe")
 
         self.repo.run()
-        self.assertEqual(self.repo.record(INST),
+        self.assertEqual(self.repo.credit(INST),
                          {"value": 90.0, "status": "optimal", "source": "reference", "date": ""})
+        self.assertEqual(self.repo.record(INST)["proved_by"], "reference")
 
     def test_submission_can_beat_a_reference_marked_optimal(self) -> None:
         """A wrong ``optimal`` label must not shield the reference (cf. 04-steiner)."""
@@ -203,6 +219,76 @@ class AttributionTests(_TempRoot):
         self.repo.run()
         self.assertEqual(set(load_reference_map(self.repo.problem)), {INST})
         self.assertEqual(set(load_records(self.repo.problem)), {INST})
+
+
+class AttributionColumnTests(_TempRoot):
+    """faster, proved_by/proof and bound/bound_source (08-network minimises)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.repo = _Network(self.root)
+        self.repo.reference(100, "bst")
+
+    def test_faster_lists_each_later_speedup(self) -> None:
+        self.repo.submission("20260101_A_Doe", "2026-01-01", 90, tts=50)
+        self.repo.submission("20260201_B_Roe", "2026-02-01", 90, tts=60)   # slower
+        self.repo.submission("20260301_C_Poe", "2026-03-01", 90, tts=10)   # faster
+        self.repo.submission("20260401_D_Moe", "2026-04-01", 90)           # no time
+        self.repo.submission("20260501_E_Zoe", "2026-05-01", 90, tts=5)    # faster again
+        self.repo.submission("20260601_F_Loe", "2026-06-01", 95, tts=1)    # worse value
+        self.repo.run()
+        rec = self.repo.record(INST)
+        self.assertEqual(rec["source"], "20260101_A_Doe")
+        self.assertEqual(rec["faster"], ["20260301_C_Poe", "20260501_E_Zoe"])
+        self.assertStable(self.repo)
+
+    def test_first_reported_time_counts_when_the_finder_reports_none(self) -> None:
+        self.repo.submission("20260101_A_Doe", "2026-01-01", 90)
+        self.repo.submission("20260201_B_Roe", "2026-02-01", 90, tts=60)
+        self.repo.run()
+        self.assertEqual(self.repo.record(INST)["faster"], ["20260201_B_Roe"])
+
+    def test_bound_only_proof(self) -> None:
+        """A bound proves the value even if its own run, and file, are worse."""
+        self.repo.submission("20260101_A_Doe", "2026-01-01", 90)
+        self.repo.submission("20260201_B_Roe", "2026-02-01", 95, bound=90, solution=False)
+        self.repo.run()
+        rec = self.repo.record(INST)
+        self.assertEqual((rec["status"], rec["source"]), ("optimal", "20260101_A_Doe"))
+        self.assertEqual((rec["proved_by"], rec["proof"]), ("20260201_B_Roe", "bound"))
+        self.assertEqual((rec["bound"], rec["bound_source"]), (90.0, "20260201_B_Roe"))
+        self.assertStable(self.repo)
+
+    def test_only_the_first_proof_is_credited(self) -> None:
+        self.repo.submission("20260101_A_Doe", "2026-01-01", 90, proven=True)
+        self.repo.submission("20260201_B_Roe", "2026-02-01", 90, proven=True)
+        self.repo.run()
+        rec = self.repo.record(INST)
+        self.assertEqual((rec["proved_by"], rec["proof"]), ("20260101_A_Doe", "solution"))
+        self.assertStable(self.repo)
+        self.assertEqual(self.repo.record(INST)["proved_by"], "20260101_A_Doe")
+
+    def test_tightest_unproven_bound(self) -> None:
+        self.repo.submission("20260101_A_Doe", "2026-01-01", 90, bound=80)
+        self.repo.submission("20260201_B_Roe", "2026-02-01", 92, bound=85)
+        self.repo.submission("20260301_C_Poe", "2026-03-01", 93, bound=85)
+        self.repo.run()
+        rec = self.repo.record(INST)
+        self.assertEqual((rec["status"], rec["proved_by"]), ("best_known", ""))
+        self.assertEqual((rec["bound"], rec["bound_source"]), (85.0, "20260201_B_Roe"))
+
+    def test_bound_beyond_the_best_value_is_ignored(self) -> None:
+        self.repo.submission("20260101_A_Doe", "2026-01-01", 90, bound=95)
+        self.repo.run()
+        rec = self.repo.record(INST)
+        self.assertEqual((rec["status"], rec["proved_by"], rec["bound"]), ("best_known", "", None))
+
+    def test_readme_marks_bound_only_proofs(self) -> None:
+        self.repo.submission("20260101_A_Doe", "2026-01-01", 90)
+        self.repo.submission("20260201_B_Roe", "2026-02-01", 95, bound=90, solution=False)
+        self.repo.run()
+        readme = (self.repo.problem / "solutions" / "README.md").read_text(encoding="utf-8")
+        self.assertIn("| [20260201_B_Roe](../submissions/20260201_B_Roe) *(bound)* | 90 |", readme)
 
 
 class BirkhoffTests(_TempRoot):
@@ -243,12 +329,21 @@ class BirkhoffTests(_TempRoot):
 class RecordsTableTests(unittest.TestCase):
     def test_round_trip(self) -> None:
         records = {
-            "b": {"value": 2.5, "status": "best_known", "source": "20260201_X_Doe", "date": "2026-02-01"},
-            "a": {"value": 1.0, "status": "optimal", "source": "reference", "date": ""},
-            "c": {"value": None, "status": "open", "source": "reference", "date": ""},
+            "b": {"value": 2.5, "status": "best_known", "source": "20260201_X_Doe", "date": "2026-02-01",
+                  "faster": ["20260301_Y_Roe", "20260401_Z_Poe"], "proved_by": "", "proof": "",
+                  "bound": 2.0, "bound_source": "20260301_Y_Roe"},
+            "a": {"value": 1.0, "status": "optimal", "source": "reference", "date": "",
+                  "faster": [], "proved_by": "20260201_X_Doe", "proof": "bound",
+                  "bound": 1.0, "bound_source": "20260201_X_Doe"},
+            "c": {"value": None, "status": "open", "source": "reference", "date": "",
+                  "faster": [], "proved_by": "", "proof": "", "bound": None, "bound_source": ""},
         }
         text = render_records(records)
-        self.assertEqual(text.splitlines()[:2], ["instance,value,status,source,date", "a,1,optimal,reference,"])
+        self.assertEqual(text.splitlines()[:3], [
+            "instance,value,status,source,date,faster,proved_by,proof,bound,bound_source",
+            "a,1,optimal,reference,,,20260201_X_Doe,bound,1,20260201_X_Doe",
+            "b,2.5,best_known,20260201_X_Doe,2026-02-01,20260301_Y_Roe;20260401_Z_Poe,,,2,20260301_Y_Roe",
+        ])
         with tempfile.TemporaryDirectory() as tmp:
             problem = Path(tmp)
             (problem / "solutions").mkdir()

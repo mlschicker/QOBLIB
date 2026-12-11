@@ -20,11 +20,21 @@ rendered from it. Readers use this table instead of parsing solution files or th
 README.
 
 Columns:
-  instance  instance name
-  value     best-known objective; empty for pure-feasibility problems
-  status    optimal | best_known | solved | open
-  source    the credited submission folder, or ``reference``
-  date      the credited submission's Date (YYYY-MM-DD); empty for ``reference``
+  instance      instance name
+  value         best-known objective; empty for pure-feasibility problems
+  status        optimal | best_known | solved | open
+  source        the first submission folder that reached ``value``, or ``reference``
+  date          that submission's Date (YYYY-MM-DD); empty for ``reference``
+  faster        later submissions that reached ``value`` with a reported Time to
+                Solution below every earlier one, oldest first, separated by ``;``
+                (the last one is the fastest)
+  proved_by     the first submission whose Optimality Bound proves ``value``
+                optimal, or ``reference`` for a curated optimum; empty if unproven
+  proof         ``solution`` (the prover also reached ``value``) or ``bound`` (it
+                only reported the bound); empty for ``reference``
+  bound         the tightest Optimality Bound reported for the instance (equal to
+                ``value`` when proven); bounds are claims and are not checked
+  bound_source  the first submission that reported ``bound``, or ``reference``
 """
 
 from __future__ import annotations
@@ -33,7 +43,8 @@ import csv
 import io
 from pathlib import Path
 
-COLUMNS = ("instance", "value", "status", "source", "date")
+COLUMNS = ("instance", "value", "status", "source", "date",
+           "faster", "proved_by", "proof", "bound", "bound_source")
 FILE_NAME = "records.csv"
 REFERENCE = "reference"
 
@@ -78,6 +89,11 @@ def load_records(problem_dir: Path) -> dict[str, dict]:
             "status": (row.get("status") or "").strip() or "best_known",
             "source": (row.get("source") or "").strip() or REFERENCE,
             "date": (row.get("date") or "").strip(),
+            "faster": [f for f in (row.get("faster") or "").split(";") if f.strip()],
+            "proved_by": (row.get("proved_by") or "").strip(),
+            "proof": (row.get("proof") or "").strip(),
+            "bound": _parse_value(row.get("bound", "")),
+            "bound_source": (row.get("bound_source") or "").strip(),
         }
     return records
 
@@ -95,5 +111,10 @@ def render_records(records: dict[str, dict]) -> str:
             rec.get("status") or "best_known",
             rec.get("source") or REFERENCE,
             rec.get("date") or "",
+            ";".join(rec.get("faster") or ()),
+            rec.get("proved_by") or "",
+            rec.get("proof") or "",
+            fmt_value(rec.get("bound")),
+            rec.get("bound_source") or "",
         ])
     return buf.getvalue()

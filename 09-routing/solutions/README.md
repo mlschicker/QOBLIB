@@ -10,64 +10,67 @@ The optimal solutions were certificated by [VRPSolverEasy](https://github.com/in
 
 > Auto-generated — the best-known value for each instance and the first source
 > (a submission directory, or `reference` for a curated reference solution)
-> that reached it.
+> that reached it. **Faster**: later submissions that reached it with a lower
+> reported time to solution. **Proved by**: the first source whose optimality
+> bound proves it optimal; *(bound)* marks a proof by a reported bound alone.
+> **Bound**: the tightest reported optimality bound. Bounds are not checked.
 
-| Instance | Best Known | Status | Source | Date |
-| :------- | ---------: | :----- | :----- | :--- |
-| XSH-n20-k4-01 | 646 | optimal | reference | — |
-| XSH-n20-k4-02 | 650 | optimal | reference | — |
-| XSH-n20-k4-03 | 508 | optimal | reference | — |
-| XSH-n20-k4-04 | 776 | optimal | reference | — |
-| XSH-n20-k4-05 | 702 | optimal | reference | — |
-| XSH-n20-k4-06 | 690 | optimal | reference | — |
-| XSH-n20-k4-07 | 730 | optimal | reference | — |
-| XSH-n20-k4-08 | 718 | optimal | reference | — |
-| XSH-n20-k4-09 | 707 | optimal | reference | — |
-| XSH-n20-k4-10 | 737 | optimal | reference | — |
-| XSH-n20-k4-11 | 914 | optimal | reference | — |
-| XSH-n20-k4-12 | 709 | optimal | reference | — |
-| XSH-n20-k4-13 | 628 | optimal | reference | — |
-| XSH-n20-k4-14 | 696 | optimal | reference | — |
-| XSH-n20-k4-15 | 780 | optimal | reference | — |
-| XSH-n20-k4-16 | 830 | optimal | reference | — |
-| XSH-n20-k4-17 | 605 | optimal | reference | — |
-| XSH-n20-k4-18 | 997 | optimal | reference | — |
-| XSH-n20-k4-19 | 976 | optimal | reference | — |
-| XSH-n20-k4-20 | 648 | optimal | reference | — |
-| XSH-n20-k4-21 | 842 | best known | reference | — |
-| XSH-n20-k4-22 | 760 | optimal | reference | — |
-| XSH-n20-k4-23 | 851 | optimal | reference | — |
-| XSH-n20-k4-24 | 725 | optimal | reference | — |
-| XSH-n20-k4-25 | 462 | optimal | reference | — |
-| XSH-n20-k4-26 | 688 | optimal | reference | — |
-| XSH-n20-k4-27 | 540 | optimal | reference | — |
-| XSH-n20-k4-28 | 669 | optimal | reference | — |
-| XSH-n20-k4-29 | 658 | optimal | reference | — |
-| XSH-n20-k4-30 | 685 | optimal | reference | — |
-| XSH-n20-k4-31 | 445 | optimal | reference | — |
-| XSH-n20-k4-32 | 882 | optimal | reference | — |
-| XSH-n20-k4-33 | 568 | optimal | reference | — |
-| XSH-n20-k4-34 | 891 | optimal | reference | — |
-| XSH-n20-k4-35 | 707 | optimal | reference | — |
-| XSH-n20-k4-36 | 610 | optimal | reference | — |
-| XSH-n20-k4-37 | 650 | optimal | reference | — |
-| XSH-n20-k4-38 | 991 | optimal | reference | — |
-| XSH-n20-k4-39 | 717 | optimal | reference | — |
-| XSH-n20-k4-40 | 700 | optimal | reference | — |
-| XSH-n20-k4-41 | 736 | optimal | reference | — |
-| XSH-n20-k4-42 | 998 | optimal | reference | — |
-| XSH-n20-k4-43 | 465 | optimal | reference | — |
-| XSH-n20-k4-44 | 973 | optimal | reference | — |
-| XSH-n20-k4-45 | 1071 | optimal | reference | — |
-| XSH-n20-k4-46 | 812 | optimal | reference | — |
-| XSH-n20-k4-47 | 583 | optimal | reference | — |
-| XSH-n20-k4-48 | 544 | optimal | reference | — |
-| XSH-n20-k4-49 | 1045 | optimal | reference | — |
-| XSH-n20-k4-50 | 627 | optimal | reference | — |
-| XSH-n20-k4-51 | 491 | optimal | reference | — |
-| XSH-n20-k4-52 | 622 | optimal | reference | — |
-| XSH-n20-k4-53 | 967 | optimal | reference | — |
-| XSH-n20-k4-54 | 791 | optimal | reference | — |
-| XSH-n20-k4-55 | 617 | optimal | reference | — |
+| Instance | Best Known | Status | Source | Date | Faster | Proved by | Bound |
+| :------- | ---------: | :----- | :----- | :--- | :----- | :-------- | ----: |
+| XSH-n20-k4-01 | 646 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 646 |
+| XSH-n20-k4-02 | 650 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 650 |
+| XSH-n20-k4-03 | 508 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 508 |
+| XSH-n20-k4-04 | 776 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 776 |
+| XSH-n20-k4-05 | 702 | optimal | reference | — | — | reference | 702 |
+| XSH-n20-k4-06 | 690 | optimal | reference | — | — | reference | 690 |
+| XSH-n20-k4-07 | 730 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 730 |
+| XSH-n20-k4-08 | 718 | optimal | reference | — | — | reference | 718 |
+| XSH-n20-k4-09 | 707 | optimal | reference | — | — | reference | 707 |
+| XSH-n20-k4-10 | 737 | optimal | reference | — | — | reference | 737 |
+| XSH-n20-k4-11 | 914 | optimal | reference | — | — | reference | 914 |
+| XSH-n20-k4-12 | 709 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 709 |
+| XSH-n20-k4-13 | 628 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 628 |
+| XSH-n20-k4-14 | 696 | optimal | reference | — | — | reference | 696 |
+| XSH-n20-k4-15 | 780 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 780 |
+| XSH-n20-k4-16 | 830 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 830 |
+| XSH-n20-k4-17 | 605 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 605 |
+| XSH-n20-k4-18 | 997 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 997 |
+| XSH-n20-k4-19 | 976 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 976 |
+| XSH-n20-k4-20 | 648 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 648 |
+| XSH-n20-k4-21 | 842 | best known | reference | — | — | — | — |
+| XSH-n20-k4-22 | 760 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 760 |
+| XSH-n20-k4-23 | 851 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 851 |
+| XSH-n20-k4-24 | 725 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 725 |
+| XSH-n20-k4-25 | 462 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 462 |
+| XSH-n20-k4-26 | 688 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 688 |
+| XSH-n20-k4-27 | 540 | optimal | reference | — | — | reference | 540 |
+| XSH-n20-k4-28 | 669 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 669 |
+| XSH-n20-k4-29 | 658 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 658 |
+| XSH-n20-k4-30 | 685 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 685 |
+| XSH-n20-k4-31 | 445 | optimal | reference | — | — | reference | 445 |
+| XSH-n20-k4-32 | 882 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 882 |
+| XSH-n20-k4-33 | 568 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 568 |
+| XSH-n20-k4-34 | 891 | optimal | reference | — | — | reference | 891 |
+| XSH-n20-k4-35 | 707 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 707 |
+| XSH-n20-k4-36 | 610 | optimal | reference | — | — | reference | 610 |
+| XSH-n20-k4-37 | 650 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 650 |
+| XSH-n20-k4-38 | 991 | optimal | reference | — | — | reference | 991 |
+| XSH-n20-k4-39 | 717 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 717 |
+| XSH-n20-k4-40 | 700 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 700 |
+| XSH-n20-k4-41 | 736 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 736 |
+| XSH-n20-k4-42 | 998 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 998 |
+| XSH-n20-k4-43 | 465 | optimal | reference | — | — | reference | 465 |
+| XSH-n20-k4-44 | 973 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 973 |
+| XSH-n20-k4-45 | 1071 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 1071 |
+| XSH-n20-k4-46 | 812 | optimal | reference | — | — | reference | 812 |
+| XSH-n20-k4-47 | 583 | optimal | reference | — | — | reference | 583 |
+| XSH-n20-k4-48 | 544 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 544 |
+| XSH-n20-k4-49 | 1045 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 1045 |
+| XSH-n20-k4-50 | 627 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 627 |
+| XSH-n20-k4-51 | 491 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 491 |
+| XSH-n20-k4-52 | 622 | optimal | reference | — | — | reference | 622 |
+| XSH-n20-k4-53 | 967 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 967 |
+| XSH-n20-k4-54 | 791 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 791 |
+| XSH-n20-k4-55 | 617 | optimal | reference | — | [20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi](../submissions/20260721_MemeticGA_LoopUntilFeasible_ElYaakoubi) | reference | 617 |
 
 <!-- BKV:END -->

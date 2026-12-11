@@ -22,138 +22,141 @@ Higher $\lambda$ values indicate a greater emphasis on risk control within the m
 
 > Auto-generated — the best-known value for each instance and the first source
 > (a submission directory, or `reference` for a curated reference solution)
-> that reached it.
+> that reached it. **Faster**: later submissions that reached it with a lower
+> reported time to solution. **Proved by**: the first source whose optimality
+> bound proves it optimal; *(bound)* marks a proof by a reported bound alone.
+> **Bound**: the tightest reported optimality bound. Bounds are not checked.
 
-| Instance | Best Known | Status | Source | Date |
-| :------- | ---------: | :----- | :----- | :--- |
-| a003_t02_orig | -204.0878963861868 | best known | reference | — |
-| a010_t10_orig_b004_l0 | -110541 | optimal | reference | — |
-| a010_t10_orig_b004_l1e-02 | -1000 | best known | reference | — |
-| a010_t10_orig_b004_l1e-03 | -8397 | best known | reference | — |
-| a010_t10_orig_b004_l1e-04 | -69482 | best known | reference | — |
-| a010_t10_orig_b004_l1e-05 | -103821 | optimal | reference | — |
-| a010_t10_orig_b004_l1e-06 | -109847 | optimal | reference | — |
-| a010_t10_orig_b004_l5e-04 | -27044 | best known | reference | — |
-| a010_t10_orig_b004_l5e-05 | -84980 | best known | reference | — |
-| a010_t10_s00_b004_l0 | -231120 | optimal | reference | — |
-| a010_t10_s00_b004_l1e-02 | -1000 | best known | reference | — |
-| a010_t10_s00_b004_l1e-03 | -30171 | best known | reference | — |
-| a010_t10_s00_b004_l1e-04 | -142819 | best known | reference | — |
-| a010_t10_s00_b004_l1e-05 | -204770 | optimal | reference | — |
-| a010_t10_s00_b004_l1e-06 | -227446 | best known | reference | — |
-| a010_t10_s00_b004_l5e-04 | -59949 | best known | reference | — |
-| a010_t10_s00_b004_l5e-05 | -169115 | best known | reference | — |
-| a010_t10_s01_b004_l0 | -146702 | optimal | reference | — |
-| a010_t10_s01_b004_l1e-02 | -1000 | best known | reference | — |
-| a010_t10_s01_b004_l1e-03 | -22808 | best known | reference | — |
-| a010_t10_s01_b004_l1e-04 | -86861 | best known | reference | — |
-| a010_t10_s01_b004_l1e-05 | -133752 | best known | reference | — |
-| a010_t10_s01_b004_l1e-06 | -145362 | best known | reference | — |
-| a010_t10_s01_b004_l5e-04 | -39933 | best known | reference | — |
-| a010_t10_s01_b004_l5e-05 | -103323 | best known | reference | — |
-| a010_t10_s02_b004_l0 | -123121 | optimal | reference | — |
-| a010_t10_s02_b004_l1e-02 | -1000 | best known | reference | — |
-| a010_t10_s02_b004_l1e-03 | -6053 | best known | reference | — |
-| a010_t10_s02_b004_l1e-04 | -53255 | best known | reference | — |
-| a010_t10_s02_b004_l1e-05 | -102157 | optimal | reference | — |
-| a010_t10_s02_b004_l1e-06 | -120706 | best known | reference | — |
-| a010_t10_s02_b004_l5e-04 | -19633 | best known | reference | — |
-| a010_t10_s02_b004_l5e-05 | -67517 | best known | reference | — |
-| a010_t15_orig_b004_l0 | -173822 | optimal | reference | — |
-| a010_t15_orig_b004_l1e-02 | -1500 | best known | reference | — |
-| a010_t15_orig_b004_l1e-03 | -10304 | best known | reference | — |
-| a010_t15_orig_b004_l1e-04 | -102371 | best known | reference | — |
-| a010_t15_orig_b004_l1e-05 | -162439 | best known | reference | — |
-| a010_t15_orig_b004_l1e-06 | -172660 | optimal | reference | — |
-| a010_t15_orig_b004_l5e-04 | -34903 | best known | reference | — |
-| a010_t15_orig_b004_l5e-05 | -128828 | best known | reference | — |
-| a010_t15_s00_b004_l0 | -305223 | optimal | reference | — |
-| a010_t15_s00_b004_l1e-02 | -1500 | best known | reference | — |
-| a010_t15_s00_b004_l1e-03 | -34944 | best known | reference | — |
-| a010_t15_s00_b004_l1e-04 | -174429 | best known | reference | — |
-| a010_t15_s00_b004_l1e-05 | -260398 | best known | reference | — |
-| a010_t15_s00_b004_l1e-06 | -297922 | best known | reference | — |
-| a010_t15_s00_b004_l5e-04 | -71733 | best known | reference | — |
-| a010_t15_s00_b004_l5e-05 | -209366 | best known | reference | — |
-| a010_t15_s01_b004_l0 | -247943 | optimal | reference | — |
-| a010_t15_s01_b004_l1e-02 | -1500 | best known | reference | — |
-| a010_t15_s01_b004_l1e-03 | -31250 | best known | reference | — |
-| a010_t15_s01_b004_l1e-04 | -141340 | best known | reference | — |
-| a010_t15_s01_b004_l1e-05 | -228862 | best known | reference | — |
-| a010_t15_s01_b004_l1e-06 | -245915 | best known | reference | — |
-| a010_t15_s01_b004_l5e-04 | -57907 | best known | reference | — |
-| a010_t15_s01_b004_l5e-05 | -176875 | best known | reference | — |
-| a010_t15_s02_b004_l0 | -192631 | optimal | reference | — |
-| a010_t15_s02_b004_l1e-02 | -1500 | best known | reference | — |
-| a010_t15_s02_b004_l1e-03 | -16363 | best known | reference | — |
-| a010_t15_s02_b004_l1e-04 | -100135 | best known | reference | — |
-| a010_t15_s02_b004_l1e-05 | -166630 | best known | reference | — |
-| a010_t15_s02_b004_l1e-06 | -189531 | optimal | reference | — |
-| a010_t15_s02_b004_l5e-04 | -37224 | best known | reference | — |
-| a010_t15_s02_b004_l5e-05 | -121102 | best known | reference | — |
-| a050_t10_orig_b020_l0 | -501737 | optimal | reference | — |
-| a050_t10_orig_b020_l1e-02 | -37107 | best known | reference | — |
-| a050_t10_orig_b020_l1e-03 | -206239 | best known | reference | — |
-| a050_t10_orig_b020_l1e-04 | -370869 | best known | reference | — |
-| a050_t10_orig_b020_l1e-05 | -478956 | best known | reference | — |
-| a050_t10_orig_b020_l1e-06 | -499339 | best known | reference | — |
-| a050_t10_orig_b020_l5e-04 | -254972 | best known | reference | — |
-| a050_t10_orig_b020_l5e-05 | -417218 | best known | reference | — |
-| a050_t10_s00_b020_l0 | -517725 | optimal | reference | — |
-| a050_t10_s00_b020_l1e-02 | -12340 | best known | reference | — |
-| a050_t10_s00_b020_l1e-03 | -191879 | best known | reference | — |
-| a050_t10_s00_b020_l1e-04 | -355530 | best known | reference | — |
-| a050_t10_s00_b020_l1e-05 | -484396 | best known | reference | — |
-| a050_t10_s00_b020_l1e-06 | -513409 | best known | reference | — |
-| a050_t10_s00_b020_l5e-04 | -234259 | best known | reference | — |
-| a050_t10_s00_b020_l5e-05 | -408937 | best known | reference | — |
-| a050_t10_s01_b020_l0 | -431905 | optimal | reference | — |
-| a050_t10_s01_b020_l1e-02 | -2248 | best known | reference | — |
-| a050_t10_s01_b020_l1e-03 | -141376 | best known | reference | — |
-| a050_t10_s01_b020_l1e-04 | -301400 | best known | reference | — |
-| a050_t10_s01_b020_l1e-05 | -402742 | best known | reference | — |
-| a050_t10_s01_b020_l1e-06 | -428609 | best known | reference | — |
-| a050_t10_s01_b020_l5e-04 | -183574 | best known | reference | — |
-| a050_t10_s01_b020_l5e-05 | -342074 | best known | reference | — |
-| a050_t10_s02_b020_l0 | -625562 | optimal | reference | — |
-| a050_t10_s02_b020_l1e-02 | -43565 | best known | reference | — |
-| a050_t10_s02_b020_l1e-03 | -233766 | best known | reference | — |
-| a050_t10_s02_b020_l1e-04 | -443357 | best known | reference | — |
-| a050_t10_s02_b020_l1e-05 | -594866 | best known | reference | — |
-| a050_t10_s02_b020_l1e-06 | -622388 | best known | reference | — |
-| a050_t10_s02_b020_l5e-04 | -287872 | best known | reference | — |
-| a050_t10_s02_b020_l5e-05 | -507544 | best known | reference | — |
-| a050_t15_orig_b020_l0 | -773902 | optimal | reference | — |
-| a050_t15_orig_b020_l1e-02 | -31504 | best known | reference | — |
-| a050_t15_orig_b020_l1e-03 | -321907 | best known | reference | — |
-| a050_t15_orig_b020_l1e-04 | -572490 | best known | reference | — |
-| a050_t15_orig_b020_l1e-05 | -736833 | best known | reference | — |
-| a050_t15_orig_b020_l1e-06 | -769790 | best known | reference | — |
-| a050_t15_orig_b020_l5e-04 | -397497 | best known | reference | — |
-| a050_t15_orig_b020_l5e-05 | -639825 | best known | reference | — |
-| a050_t15_s00_b020_l0 | -879572 | optimal | reference | — |
-| a050_t15_s00_b020_l1e-02 | -43792 | best known | reference | — |
-| a050_t15_s00_b020_l1e-03 | -314736 | best known | reference | — |
-| a050_t15_s00_b020_l1e-04 | -586823 | best known | reference | — |
-| a050_t15_s00_b020_l1e-05 | -819899 | best known | reference | — |
-| a050_t15_s00_b020_l1e-06 | -872055 | best known | reference | — |
-| a050_t15_s00_b020_l5e-04 | -386990 | best known | reference | — |
-| a050_t15_s00_b020_l5e-05 | -680124 | best known | reference | — |
-| a050_t15_s01_b020_l0 | -672711 | optimal | reference | — |
-| a050_t15_s01_b020_l1e-02 | -13706 | best known | reference | — |
-| a050_t15_s01_b020_l1e-03 | -243245 | best known | reference | — |
-| a050_t15_s01_b020_l1e-04 | -473765 | best known | reference | — |
-| a050_t15_s01_b020_l1e-05 | -626762 | best known | reference | — |
-| a050_t15_s01_b020_l1e-06 | -667210 | best known | reference | — |
-| a050_t15_s01_b020_l5e-04 | -304289 | best known | reference | — |
-| a050_t15_s01_b020_l5e-05 | -533733 | best known | reference | — |
-| a050_t15_s02_b020_l0 | -885463 | optimal | reference | — |
-| a050_t15_s02_b020_l1e-02 | -40622 | best known | reference | — |
-| a050_t15_s02_b020_l1e-03 | -316799 | best known | reference | — |
-| a050_t15_s02_b020_l1e-04 | -604145 | best known | reference | — |
-| a050_t15_s02_b020_l1e-05 | -830838 | best known | reference | — |
-| a050_t15_s02_b020_l1e-06 | -879472 | best known | reference | — |
-| a050_t15_s02_b020_l5e-04 | -392668 | best known | reference | — |
-| a050_t15_s02_b020_l5e-05 | -692197 | best known | reference | — |
+| Instance | Best Known | Status | Source | Date | Faster | Proved by | Bound |
+| :------- | ---------: | :----- | :----- | :--- | :----- | :-------- | ----: |
+| a003_t02_orig | -204.0878963861868 | best known | reference | — | — | — | — |
+| a010_t10_orig_b004_l0 | -110541 | optimal | reference | — | — | reference | -110541 |
+| a010_t10_orig_b004_l1e-02 | -1000 | best known | reference | — | — | — | -1652.303709321 |
+| a010_t10_orig_b004_l1e-03 | -8397 | best known | reference | — | — | — | -15342.65126758 |
+| a010_t10_orig_b004_l1e-04 | -69482 | best known | reference | — | — | — | -69965.15950549 |
+| a010_t10_orig_b004_l1e-05 | -103821 | optimal | reference | — | — | reference | -103821 |
+| a010_t10_orig_b004_l1e-06 | -109847 | optimal | reference | — | — | reference | -109847 |
+| a010_t10_orig_b004_l5e-04 | -27044 | best known | reference | — | — | — | -30950.44380025 |
+| a010_t10_orig_b004_l5e-05 | -84980 | best known | reference | — | — | — | -84987.56456093 |
+| a010_t10_s00_b004_l0 | -231120 | optimal | reference | — | — | reference | -231120 |
+| a010_t10_s00_b004_l1e-02 | -1000 | best known | reference | — | — | — | -2798.809602369 |
+| a010_t10_s00_b004_l1e-03 | -30171 | best known | reference | — | — | — | -37558.02321065 |
+| a010_t10_s00_b004_l1e-04 | -142819 | best known | reference | — | — | — | -401246.3012012 |
+| a010_t10_s00_b004_l1e-05 | -204770 | optimal | reference | — | — | reference | -204770 |
+| a010_t10_s00_b004_l1e-06 | -227446 | best known | reference | — | — | — | -227462 |
+| a010_t10_s00_b004_l5e-04 | -59949 | best known | reference | — | — | — | -64151.37213783 |
+| a010_t10_s00_b004_l5e-05 | -169115 | best known | reference | — | — | — | -169131.8422205 |
+| a010_t10_s01_b004_l0 | -146702 | optimal | reference | — | — | reference | -146702 |
+| a010_t10_s01_b004_l1e-02 | -1000 | best known | reference | — | — | — | -3078.64529568 |
+| a010_t10_s01_b004_l1e-03 | -22808 | best known | reference | — | — | — | -27957.25606549 |
+| a010_t10_s01_b004_l1e-04 | -86861 | best known | reference | — | — | — | -87255.10698828 |
+| a010_t10_s01_b004_l1e-05 | -133752 | best known | reference | — | — | — | -133756.8524653 |
+| a010_t10_s01_b004_l1e-06 | -145362 | best known | reference | — | — | — | -145376 |
+| a010_t10_s01_b004_l5e-04 | -39933 | best known | reference | — | — | — | -43827.18699629 |
+| a010_t10_s01_b004_l5e-05 | -103323 | best known | reference | — | — | — | -103333.1182784 |
+| a010_t10_s02_b004_l0 | -123121 | optimal | reference | — | — | reference | -123121 |
+| a010_t10_s02_b004_l1e-02 | -1000 | best known | reference | — | — | — | -1769.898324637 |
+| a010_t10_s02_b004_l1e-03 | -6053 | best known | reference | — | — | — | -14145.37384318 |
+| a010_t10_s02_b004_l1e-04 | -53255 | best known | reference | — | — | — | -55194.90244401 |
+| a010_t10_s02_b004_l1e-05 | -102157 | optimal | reference | — | — | reference | -102157 |
+| a010_t10_s02_b004_l1e-06 | -120706 | best known | reference | — | — | — | -120714 |
+| a010_t10_s02_b004_l5e-04 | -19633 | best known | reference | — | — | — | -24498.9383333 |
+| a010_t10_s02_b004_l5e-05 | -67517 | best known | reference | — | — | — | -68109.84801874 |
+| a010_t15_orig_b004_l0 | -173822 | optimal | reference | — | — | reference | -173822 |
+| a010_t15_orig_b004_l1e-02 | -1500 | best known | reference | — | — | — | -3616.859180586 |
+| a010_t15_orig_b004_l1e-03 | -10304 | best known | reference | — | — | — | -26143.6979068 |
+| a010_t15_orig_b004_l1e-04 | -102371 | best known | reference | — | — | — | -106151.5004918 |
+| a010_t15_orig_b004_l1e-05 | -162439 | best known | reference | — | — | — | -162444.5465084 |
+| a010_t15_orig_b004_l1e-06 | -172660 | optimal | reference | — | — | reference | -172660 |
+| a010_t15_orig_b004_l5e-04 | -34903 | best known | reference | — | — | — | -45511.87976425 |
+| a010_t15_orig_b004_l5e-05 | -128828 | best known | reference | — | — | — | -131339.7052392 |
+| a010_t15_s00_b004_l0 | -305223 | optimal | reference | — | — | reference | -305223 |
+| a010_t15_s00_b004_l1e-02 | -1500 | best known | reference | — | — | — | -7999.476471117 |
+| a010_t15_s00_b004_l1e-03 | -34944 | best known | reference | — | — | — | -51898.89310036 |
+| a010_t15_s00_b004_l1e-04 | -174429 | best known | reference | — | — | — | -883823.8817478 |
+| a010_t15_s00_b004_l1e-05 | -260398 | best known | reference | — | — | — | -261406.8071871 |
+| a010_t15_s00_b004_l1e-06 | -297922 | best known | reference | — | — | — | -297932.2586358 |
+| a010_t15_s00_b004_l5e-04 | -71733 | best known | reference | — | — | — | -83922.88509275 |
+| a010_t15_s00_b004_l5e-05 | -209366 | best known | reference | — | — | — | -212862.4046433 |
+| a010_t15_s01_b004_l0 | -247943 | optimal | reference | — | — | reference | -247943 |
+| a010_t15_s01_b004_l1e-02 | -1500 | best known | reference | — | — | — | -6184.727300089 |
+| a010_t15_s01_b004_l1e-03 | -31250 | best known | reference | — | — | — | -43725.58446803 |
+| a010_t15_s01_b004_l1e-04 | -141340 | best known | reference | — | — | — | -144656.1772052 |
+| a010_t15_s01_b004_l1e-05 | -228862 | best known | reference | — | — | — | -228882.8634468 |
+| a010_t15_s01_b004_l1e-06 | -245915 | best known | reference | — | — | — | -245916.7282357 |
+| a010_t15_s01_b004_l5e-04 | -57907 | best known | reference | — | — | — | -69541.81422151 |
+| a010_t15_s01_b004_l5e-05 | -176875 | best known | reference | — | — | — | -178891.9911215 |
+| a010_t15_s02_b004_l0 | -192631 | optimal | reference | — | — | reference | -192631 |
+| a010_t15_s02_b004_l1e-02 | -1500 | best known | reference | — | — | — | -4437.828657151 |
+| a010_t15_s02_b004_l1e-03 | -16363 | best known | reference | — | — | — | -34462.76029257 |
+| a010_t15_s02_b004_l1e-04 | -100135 | best known | reference | — | — | — | -105251.2166112 |
+| a010_t15_s02_b004_l1e-05 | -166630 | best known | reference | — | — | — | -166646.133615 |
+| a010_t15_s02_b004_l1e-06 | -189531 | optimal | reference | — | — | reference | -189531 |
+| a010_t15_s02_b004_l5e-04 | -37224 | best known | reference | — | — | — | -52360.59731333 |
+| a010_t15_s02_b004_l5e-05 | -121102 | best known | reference | — | — | — | -123940.650306 |
+| a050_t10_orig_b020_l0 | -501737 | optimal | reference | — | — | reference | -501737 |
+| a050_t10_orig_b020_l1e-02 | -37107 | best known | reference | — | — | — | -587111.6896218 |
+| a050_t10_orig_b020_l1e-03 | -206239 | best known | reference | — | — | — | -237791.0334861 |
+| a050_t10_orig_b020_l1e-04 | -370869 | best known | reference | — | — | — | -378750.5018534 |
+| a050_t10_orig_b020_l1e-05 | -478956 | best known | reference | — | — | — | -486617.1617745 |
+| a050_t10_orig_b020_l1e-06 | -499339 | best known | reference | — | — | — | -499388 |
+| a050_t10_orig_b020_l5e-04 | -254972 | best known | reference | — | — | — | -276388.9357667 |
+| a050_t10_orig_b020_l5e-05 | -417218 | best known | reference | — | — | — | -443163.3896856 |
+| a050_t10_s00_b020_l0 | -517725 | optimal | reference | — | — | reference | -517725 |
+| a050_t10_s00_b020_l1e-02 | -12340 | best known | reference | — | — | — | -931360.9475617 |
+| a050_t10_s00_b020_l1e-03 | -191879 | best known | reference | — | — | — | -223054.1346813 |
+| a050_t10_s00_b020_l1e-04 | -355530 | best known | reference | — | — | — | -365580.5763803 |
+| a050_t10_s00_b020_l1e-05 | -484396 | best known | reference | — | — | — | -525581.7036587 |
+| a050_t10_s00_b020_l1e-06 | -513409 | best known | reference | — | — | — | -513459.5182853 |
+| a050_t10_s00_b020_l5e-04 | -234259 | best known | reference | — | — | — | -257566.1916316 |
+| a050_t10_s00_b020_l5e-05 | -408937 | best known | reference | — | — | — | -415328.1629245 |
+| a050_t10_s01_b020_l0 | -431905 | optimal | reference | — | — | reference | -431905 |
+| a050_t10_s01_b020_l1e-02 | -2248 | best known | reference | — | — | — | -723003.2094365 |
+| a050_t10_s01_b020_l1e-03 | -141376 | best known | reference | — | — | — | -171039.4343419 |
+| a050_t10_s01_b020_l1e-04 | -301400 | best known | reference | — | — | — | -309554.2730644 |
+| a050_t10_s01_b020_l1e-05 | -402742 | best known | reference | — | — | — | -423770.8805232 |
+| a050_t10_s01_b020_l1e-06 | -428609 | best known | reference | — | — | — | -428630.5357457 |
+| a050_t10_s01_b020_l5e-04 | -183574 | best known | reference | — | — | — | -204630.3240435 |
+| a050_t10_s01_b020_l5e-05 | -342074 | best known | reference | — | — | — | -382749.1914396 |
+| a050_t10_s02_b020_l0 | -625562 | optimal | reference | — | — | reference | -625562 |
+| a050_t10_s02_b020_l1e-02 | -43565 | best known | reference | — | — | — | -684532.3131603 |
+| a050_t10_s02_b020_l1e-03 | -233766 | best known | reference | — | — | — | -261941.4848892 |
+| a050_t10_s02_b020_l1e-04 | -443357 | best known | reference | — | — | — | -451545.9973889 |
+| a050_t10_s02_b020_l1e-05 | -594866 | best known | reference | — | — | — | -608187.4955891 |
+| a050_t10_s02_b020_l1e-06 | -622388 | best known | reference | — | — | — | -622421.7342857 |
+| a050_t10_s02_b020_l5e-04 | -287872 | best known | reference | — | — | — | -308990.5614681 |
+| a050_t10_s02_b020_l5e-05 | -507544 | best known | reference | — | — | — | -512214.7769444 |
+| a050_t15_orig_b020_l0 | -773902 | optimal | reference | — | — | reference | -773902 |
+| a050_t15_orig_b020_l1e-02 | -31504 | best known | reference | — | — | — | -890070.9932741 |
+| a050_t15_orig_b020_l1e-03 | -321907 | best known | reference | — | — | — | -375607.4645835 |
+| a050_t15_orig_b020_l1e-04 | -572490 | best known | reference | — | — | — | -587555.42842 |
+| a050_t15_orig_b020_l1e-05 | -736833 | best known | reference | — | — | — | -736919 |
+| a050_t15_orig_b020_l1e-06 | -769790 | best known | reference | — | — | — | -769857.9442394 |
+| a050_t15_orig_b020_l5e-04 | -397497 | best known | reference | — | — | — | -434597.6108201 |
+| a050_t15_orig_b020_l5e-05 | -639825 | best known | reference | — | — | — | -649679.9590732 |
+| a050_t15_s00_b020_l0 | -879572 | optimal | reference | — | — | reference | -879572 |
+| a050_t15_s00_b020_l1e-02 | -43792 | best known | reference | — | — | — | -1411947.891238 |
+| a050_t15_s00_b020_l1e-03 | -314736 | best known | reference | — | — | — | -367893.7410684 |
+| a050_t15_s00_b020_l1e-04 | -586823 | best known | reference | — | — | — | -604495.3031669 |
+| a050_t15_s00_b020_l1e-05 | -819899 | best known | reference | — | — | — | -887265.3594108 |
+| a050_t15_s00_b020_l1e-06 | -872055 | best known | reference | — | — | — | -872141 |
+| a050_t15_s00_b020_l5e-04 | -386990 | best known | reference | — | — | — | -424863.2871943 |
+| a050_t15_s00_b020_l5e-05 | -680124 | best known | reference | — | — | — | -692341.5731863 |
+| a050_t15_s01_b020_l0 | -672711 | optimal | reference | — | — | reference | -672711 |
+| a050_t15_s01_b020_l1e-02 | -13706 | best known | reference | — | — | — | -1097650.263341 |
+| a050_t15_s01_b020_l1e-03 | -243245 | best known | reference | — | — | — | -293862.2008682 |
+| a050_t15_s01_b020_l1e-04 | -473765 | best known | reference | — | — | — | -489391.0849968 |
+| a050_t15_s01_b020_l1e-05 | -626762 | best known | reference | — | — | — | -677225.0349778 |
+| a050_t15_s01_b020_l1e-06 | -667210 | best known | reference | — | — | — | -667275.6558606 |
+| a050_t15_s01_b020_l5e-04 | -304289 | best known | reference | — | — | — | -341427.8094868 |
+| a050_t15_s01_b020_l5e-05 | -533733 | best known | reference | — | — | — | -544776.3797137 |
+| a050_t15_s02_b020_l0 | -885463 | optimal | reference | — | — | reference | -885463 |
+| a050_t15_s02_b020_l1e-02 | -40622 | best known | reference | — | — | — | -1070568.571374 |
+| a050_t15_s02_b020_l1e-03 | -316799 | best known | reference | — | — | — | -368277.0462285 |
+| a050_t15_s02_b020_l1e-04 | -604145 | best known | reference | — | — | — | -620770.8731504 |
+| a050_t15_s02_b020_l1e-05 | -830838 | best known | reference | — | — | — | -833108.3494884 |
+| a050_t15_s02_b020_l1e-06 | -879472 | best known | reference | — | — | — | -879559.9009272 |
+| a050_t15_s02_b020_l5e-04 | -392668 | best known | reference | — | — | — | -431222.7479478 |
+| a050_t15_s02_b020_l5e-05 | -692197 | best known | reference | — | — | — | -703252.2580906 |
 
 <!-- BKV:END -->

@@ -7,108 +7,111 @@ If we did not find the optimal or currently best solution ourselves, we provide 
 
 > Auto-generated — the best-known value for each instance and the first source
 > (a submission directory, or `reference` for a curated reference solution)
-> that reached it.
+> that reached it. **Faster**: later submissions that reached it with a lower
+> reported time to solution. **Proved by**: the first source whose optimality
+> bound proves it optimal; *(bound)* marks a proof by a reported bound alone.
+> **Bound**: the tightest reported optimality bound. Bounds are not checked.
 
-| Instance | Best Known | Status | Source | Date |
-| :------- | ---------: | :----- | :----- | :--- |
-| labs002 | 1 | optimal | reference | — |
-| labs003 | 1 | optimal | reference | — |
-| labs004 | 2 | optimal | reference | — |
-| labs005 | 2 | optimal | reference | — |
-| labs006 | 7 | optimal | reference | — |
-| labs007 | 3 | optimal | reference | — |
-| labs008 | 8 | optimal | reference | — |
-| labs009 | 12 | optimal | reference | — |
-| labs010 | 13 | optimal | reference | — |
-| labs011 | 5 | optimal | reference | — |
-| labs012 | 10 | optimal | reference | — |
-| labs013 | 6 | optimal | reference | — |
-| labs014 | 19 | optimal | reference | — |
-| labs015 | 15 | optimal | reference | — |
-| labs016 | 24 | optimal | reference | — |
-| labs017 | 32 | optimal | reference | — |
-| labs018 | 25 | optimal | reference | — |
-| labs019 | 29 | optimal | reference | — |
-| labs020 | 26 | optimal | reference | — |
-| labs021 | 26 | optimal | reference | — |
-| labs022 | 39 | optimal | reference | — |
-| labs023 | 47 | optimal | reference | — |
-| labs024 | 36 | optimal | reference | — |
-| labs025 | 36 | optimal | reference | — |
-| labs026 | 45 | optimal | reference | — |
-| labs027 | 37 | optimal | reference | — |
-| labs028 | 50 | optimal | reference | — |
-| labs029 | 62 | optimal | reference | — |
-| labs030 | 59 | optimal | reference | — |
-| labs031 | 67 | optimal | reference | — |
-| labs032 | 64 | optimal | reference | — |
-| labs033 | 64 | optimal | reference | — |
-| labs034 | 65 | optimal | reference | — |
-| labs035 | 73 | optimal | reference | — |
-| labs036 | 82 | optimal | reference | — |
-| labs037 | 86 | optimal | reference | — |
-| labs038 | 87 | optimal | reference | — |
-| labs039 | 99 | optimal | reference | — |
-| labs040 | 108 | optimal | reference | — |
-| labs041 | 108 | optimal | reference | — |
-| labs042 | 101 | optimal | reference | — |
-| labs043 | 109 | optimal | reference | — |
-| labs044 | 122 | optimal | reference | — |
-| labs045 | 118 | optimal | reference | — |
-| labs046 | 131 | optimal | reference | — |
-| labs047 | 135 | optimal | reference | — |
-| labs048 | 140 | optimal | reference | — |
-| labs049 | 136 | optimal | reference | — |
-| labs050 | 153 | optimal | reference | — |
-| labs051 | 153 | optimal | reference | — |
-| labs052 | 166 | optimal | reference | — |
-| labs053 | 170 | optimal | reference | — |
-| labs054 | 175 | optimal | reference | — |
-| labs055 | 171 | optimal | reference | — |
-| labs056 | 192 | optimal | reference | — |
-| labs057 | 188 | optimal | reference | — |
-| labs058 | 197 | optimal | reference | — |
-| labs059 | 205 | optimal | reference | — |
-| labs060 | 218 | optimal | reference | — |
-| labs061 | 226 | optimal | reference | — |
-| labs062 | 235 | optimal | reference | — |
-| labs063 | 207 | optimal | reference | — |
-| labs064 | 208 | optimal | reference | — |
-| labs065 | 240 | optimal | reference | — |
-| labs066 | 257 | optimal | reference | — |
-| labs067 | 241 | best known | reference | — |
-| labs068 | 250 | best known | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | 2026-08-15 |
-| labs069 | 274 | best known | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | 2026-08-15 |
-| labs070 | 295 | best known | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | 2026-08-15 |
-| labs071 | 275 | best known | reference | — |
-| labs072 | 300 | best known | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | 2026-08-15 |
-| labs073 | 308 | best known | reference | — |
-| labs074 | 341 | best known | reference | — |
-| labs075 | 329 | best known | reference | — |
-| labs076 | 334 | best known | reference | — |
-| labs077 | 358 | best known | reference | — |
-| labs078 | 347 | best known | reference | — |
-| labs079 | 339 | best known | reference | — |
-| labs080 | 352 | best known | reference | — |
-| labs081 | 372 | best known | reference | — |
-| labs082 | 377 | best known | reference | — |
-| labs083 | 377 | best known | reference | — |
-| labs084 | 430 | best known | reference | — |
-| labs085 | 414 | best known | reference | — |
-| labs086 | 439 | best known | reference | — |
-| labs087 | 431 | best known | reference | — |
-| labs088 | 448 | best known | reference | — |
-| labs089 | 432 | best known | reference | — |
-| labs090 | 453 | best known | reference | — |
-| labs091 | 477 | best known | reference | — |
-| labs092 | 498 | best known | reference | — |
-| labs093 | 486 | best known | reference | — |
-| labs094 | 499 | best known | reference | — |
-| labs095 | 479 | best known | reference | — |
-| labs096 | 520 | best known | reference | — |
-| labs097 | 536 | best known | reference | — |
-| labs098 | 545 | best known | reference | — |
-| labs099 | 577 | best known | reference | — |
-| labs100 | 578 | best known | reference | — |
+| Instance | Best Known | Status | Source | Date | Faster | Proved by | Bound |
+| :------- | ---------: | :----- | :----- | :--- | :----- | :-------- | ----: |
+| labs002 | 1 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu) | reference | 1 |
+| labs003 | 1 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 1 |
+| labs004 | 2 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 2 |
+| labs005 | 2 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 2 |
+| labs006 | 7 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 7 |
+| labs007 | 3 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 3 |
+| labs008 | 8 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 8 |
+| labs009 | 12 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 12 |
+| labs010 | 13 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 13 |
+| labs011 | 5 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 5 |
+| labs012 | 10 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 10 |
+| labs013 | 6 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 6 |
+| labs014 | 19 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 19 |
+| labs015 | 15 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 15 |
+| labs016 | 24 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 24 |
+| labs017 | 32 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 32 |
+| labs018 | 25 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 25 |
+| labs019 | 29 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 29 |
+| labs020 | 26 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 26 |
+| labs021 | 26 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 26 |
+| labs022 | 39 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 39 |
+| labs023 | 47 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 47 |
+| labs024 | 36 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 36 |
+| labs025 | 36 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 36 |
+| labs026 | 45 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260704_PDBOspin_Liu](../submissions/20260704_PDBOspin_Liu), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 45 |
+| labs027 | 37 | optimal | reference | — | [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 37 |
+| labs028 | 50 | optimal | reference | — | [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260704_PDBOspin_Liu](../submissions/20260704_PDBOspin_Liu), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 50 |
+| labs029 | 62 | optimal | reference | — | [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260704_PDBOspin_Liu](../submissions/20260704_PDBOspin_Liu), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 62 |
+| labs030 | 59 | optimal | reference | — | [20250221_Abs2_Schicker](../submissions/20250221_Abs2_Schicker), [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260704_PDBOspin_Liu](../submissions/20260704_PDBOspin_Liu), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 59 |
+| labs031 | 67 | optimal | reference | — | [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260704_PDBOspin_Liu](../submissions/20260704_PDBOspin_Liu), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 67 |
+| labs032 | 64 | optimal | reference | — | [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260704_PDBOspin_Liu](../submissions/20260704_PDBOspin_Liu), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 64 |
+| labs033 | 64 | optimal | reference | — | [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260704_PDBOspin_Liu](../submissions/20260704_PDBOspin_Liu), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 64 |
+| labs034 | 65 | optimal | reference | — | [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260704_PDBOspin_Liu](../submissions/20260704_PDBOspin_Liu), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 65 |
+| labs035 | 73 | optimal | reference | — | [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260704_PDBOspin_Liu](../submissions/20260704_PDBOspin_Liu), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 73 |
+| labs036 | 82 | optimal | reference | — | [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260704_PDBOspin_Liu](../submissions/20260704_PDBOspin_Liu), [20260820_dSB_Bode](../submissions/20260820_dSB_Bode) | reference | 82 |
+| labs037 | 86 | optimal | reference | — | [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260704_PDBOspin_Liu](../submissions/20260704_PDBOspin_Liu), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 86 |
+| labs038 | 87 | optimal | reference | — | [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260704_PDBOspin_Liu](../submissions/20260704_PDBOspin_Liu), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 87 |
+| labs039 | 99 | optimal | reference | — | [20260704_PDBOspin_Liu](../submissions/20260704_PDBOspin_Liu) | reference | 99 |
+| labs040 | 108 | optimal | reference | — | [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260704_PDBOspin_Liu](../submissions/20260704_PDBOspin_Liu) | reference | 108 |
+| labs041 | 108 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode), [20260820_dSB_Bode](../submissions/20260820_dSB_Bode) | reference | 108 |
+| labs042 | 101 | optimal | reference | — | [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260704_PDBOspin_Liu](../submissions/20260704_PDBOspin_Liu) | reference | 101 |
+| labs043 | 109 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 109 |
+| labs044 | 122 | optimal | reference | — | [20260704_PDBOspin_Liu](../submissions/20260704_PDBOspin_Liu) | reference | 122 |
+| labs045 | 118 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode), [20260820_dSB_Bode](../submissions/20260820_dSB_Bode) | reference | 118 |
+| labs046 | 131 | optimal | reference | — | [20260704_PDBO_Liu](../submissions/20260704_PDBO_Liu), [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 131 |
+| labs047 | 135 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode), [20260820_dSB_Bode](../submissions/20260820_dSB_Bode) | reference | 135 |
+| labs048 | 140 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 140 |
+| labs049 | 136 | optimal | reference | — | [20260704_PDBOspin_Liu](../submissions/20260704_PDBOspin_Liu) | reference | 136 |
+| labs050 | 153 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 153 |
+| labs051 | 153 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 153 |
+| labs052 | 166 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 166 |
+| labs053 | 170 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 170 |
+| labs054 | 175 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 175 |
+| labs055 | 171 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 171 |
+| labs056 | 192 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 192 |
+| labs057 | 188 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 188 |
+| labs058 | 197 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 197 |
+| labs059 | 205 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 205 |
+| labs060 | 218 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 218 |
+| labs061 | 226 | optimal | reference | — | [20260704_PDBOspin_Liu](../submissions/20260704_PDBOspin_Liu) | reference | 226 |
+| labs062 | 235 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 235 |
+| labs063 | 207 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 207 |
+| labs064 | 208 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 208 |
+| labs065 | 240 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 240 |
+| labs066 | 257 | optimal | reference | — | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | reference | 257 |
+| labs067 | 241 | best known | reference | — | — | — | 0 |
+| labs068 | 250 | best known | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | 2026-08-15 | — | — | 0 |
+| labs069 | 274 | best known | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | 2026-08-15 | — | — | 0 |
+| labs070 | 295 | best known | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | 2026-08-15 | — | — | 0 |
+| labs071 | 275 | best known | reference | — | — | — | 0 |
+| labs072 | 300 | best known | [20260815_Quicopt_Bode](../submissions/20260815_Quicopt_Bode) | 2026-08-15 | — | — | 0 |
+| labs073 | 308 | best known | reference | — | — | — | 0 |
+| labs074 | 341 | best known | reference | — | — | — | 0 |
+| labs075 | 329 | best known | reference | — | — | — | 0 |
+| labs076 | 334 | best known | reference | — | — | — | 0 |
+| labs077 | 358 | best known | reference | — | — | — | 0 |
+| labs078 | 347 | best known | reference | — | — | — | 0 |
+| labs079 | 339 | best known | reference | — | — | — | 0 |
+| labs080 | 352 | best known | reference | — | — | — | 0 |
+| labs081 | 372 | best known | reference | — | — | — | 0 |
+| labs082 | 377 | best known | reference | — | — | — | 0 |
+| labs083 | 377 | best known | reference | — | — | — | 0 |
+| labs084 | 430 | best known | reference | — | — | — | 0 |
+| labs085 | 414 | best known | reference | — | — | — | 0 |
+| labs086 | 439 | best known | reference | — | — | — | 0 |
+| labs087 | 431 | best known | reference | — | — | — | 0 |
+| labs088 | 448 | best known | reference | — | — | — | 0 |
+| labs089 | 432 | best known | reference | — | — | — | 0 |
+| labs090 | 453 | best known | reference | — | — | — | 0 |
+| labs091 | 477 | best known | reference | — | — | — | 0 |
+| labs092 | 498 | best known | reference | — | — | — | 0 |
+| labs093 | 486 | best known | reference | — | — | — | 0 |
+| labs094 | 499 | best known | reference | — | — | — | 0 |
+| labs095 | 479 | best known | reference | — | — | — | 0 |
+| labs096 | 520 | best known | reference | — | — | — | 0 |
+| labs097 | 536 | best known | reference | — | — | — | 0 |
+| labs098 | 545 | best known | reference | — | — | — | 0 |
+| labs099 | 577 | best known | reference | — | — | — | 0 |
+| labs100 | 578 | best known | reference | — | — | — | 0 |
 
 <!-- BKV:END -->
