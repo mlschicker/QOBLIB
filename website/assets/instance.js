@@ -468,10 +468,16 @@ function bestOverTime(items, minimize) {
         .sort((a, b) => a.t - b.t);
     const out = [];
     let best = null;
+    let bestProxy = false;
     sorted.forEach((d) => {
-        if (best === null || (minimize ? d.v < best : d.v > best)) {
+        // A stand-in value (proxy, e.g. total runtime for an unreported TTS) is
+        // replaced by a later reported value that ties it.
+        const better = best === null || (minimize ? d.v < best : d.v > best) ||
+            (d.v === best && bestProxy && !d.proxy);
+        if (better) {
             best = d.v;
-            out.push({ x: d.t, y: best });
+            bestProxy = Boolean(d.proxy);
+            out.push(bestProxy ? { x: d.t, y: best, proxy: true } : { x: d.t, y: best });
         }
     });
     return out;
@@ -575,13 +581,19 @@ function buildConvergenceChart(series, opts) {
             // A larger transparent circle over each dot widens the hover target
             // (the native <title> tooltip fires on it) so the small dots are easy
             // to hit on desktop and touch alike.
+            // Proxy points (total runtime standing in for an unreported TTS) are
+            // drawn faded with a dotted outline, as in the problem-page TTS plot.
             const dots = sp
                 .map((p) => {
                     const cx = xPx(p.x).toFixed(1);
                     const cy = yPx(p.y).toFixed(1);
+                    const dot = p.proxy
+                        ? `<circle cx="${cx}" cy="${cy}" r="3.6" data-proxy="runtime" style="fill:${s.color};fill-opacity:.3;stroke:${s.color};stroke-width:1.2;stroke-dasharray:1.5 1.5" />`
+                        : `<circle cx="${cx}" cy="${cy}" r="3.6" style="fill:${s.color}" />`;
+                    const what = p.proxy ? " (total runtime; TTS not reported)" : "";
                     return (
-                        `<circle cx="${cx}" cy="${cy}" r="3.6" style="fill:${s.color}" />` +
-                        `<circle cx="${cx}" cy="${cy}" r="10" fill="transparent" style="cursor:pointer"><title>${qEsc(s.name)} · ${qEsc(fmtDate(p.x))} · ${qEsc(fmtTick(p.y))}</title></circle>`
+                        dot +
+                        `<circle cx="${cx}" cy="${cy}" r="10" fill="transparent" style="cursor:pointer"><title>${qEsc(s.name)} · ${qEsc(fmtDate(p.x))} · ${qEsc(fmtTick(p.y))}${qEsc(what)}</title></circle>`
                     );
                 })
                 .join("");
@@ -664,7 +676,12 @@ function convChartCard(title, desc, series, svg) {
     const legend = series
         .filter((s) => s.points.length)
         .map((s) => `<span class="conv-leg"><span class="conv-dot" style="background:${s.color}"></span>${qEsc(s.name)}</span>`)
-        .join("");
+        .join("") +
+        (series.some((s) => s.points.some((p) => p.proxy))
+            ? `<span class="conv-leg-note" style="font-size:.85em" title="These submissions reported no time to solution; their total runtime is plotted instead. Total runtime is at least the time to solution, so these points can only be too slow.">` +
+              `<svg width="12" height="12" aria-hidden="true" style="vertical-align:-1px"><circle cx="6" cy="6" r="4" style="fill:var(--muted);fill-opacity:.3;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:1.5 1.5"/></svg> ` +
+              `faded, dotted = total runtime (no TTS reported)</span>`
+            : "");
     return `<section class="tw chart-card">
         <div class="chart-head">
             <div><h3>${qEsc(title)}</h3><p>${qEsc(desc)}</p></div>
@@ -688,7 +705,7 @@ function renderSubmissionPlots(p, inst, submissions) {
 
     const makeSeries = (items, isMin, valueKey) =>
         CAT_ORDER.map((key) => {
-            const subset = items.filter((d) => d.cat === key).map((d) => ({ t: d.t, v: valueKey(d) }));
+            const subset = items.filter((d) => d.cat === key).map((d) => ({ t: d.t, v: valueKey(d), proxy: Boolean(d.proxy) }));
             return { name: qCATS[key].label, color: qCATS[key].color, points: bestOverTime(subset, isMin) };
         });
 
@@ -718,22 +735,32 @@ function renderSubmissionPlots(p, inst, submissions) {
     if (optimal != null) {
         const eps = 1e-6 * Math.max(1, Math.abs(Number(optimal)));
         const atOpt = parsed.filter((d) => Number.isFinite(d.v) && Math.abs(d.v - Number(optimal)) <= eps && Number.isFinite(d.t));
-        const timePlot = (key, title, desc) => {
-            const items = atOpt.filter((d) => Number.isFinite(d[key]) && d[key] > 0);
+        const timePlot = (items, title, desc) => {
             if (items.length < 2) return "";
-            const series = makeSeries(items, true, (d) => d[key]);
+            const series = makeSeries(items, true, (d) => d.y);
             const svg = buildConvergenceChart(series, { yLog: true });
             return svg ? convChartCard(title, desc, series, svg) : "";
         };
+        // TTS, with total runtime standing in where no TTS was reported (marked
+        // as a proxy). A reported TTS of 0 cannot sit on the log axis and is left out.
+        const ttsItems = atOpt
+            .map((d) => (Number.isFinite(d.tts)
+                ? { ...d, y: d.tts }
+                : { ...d, y: d.rt, proxy: true }))
+            .filter((d) => Number.isFinite(d.y) && d.y > 0);
+        const rtItems = atOpt
+            .filter((d) => Number.isFinite(d.rt) && d.rt > 0)
+            .map((d) => ({ ...d, y: d.rt }));
         plot2 =
             timePlot(
-                "tts",
+                ttsItems,
                 "Fastest time to solution (TTS) to reach the optimum over submission time",
                 "Best (lowest) reported TTS so far per approach, among submissions that reached the optimum. " +
-                    "TTS: the time a run needs to reach the value, as reported (mean over runs); not total runtime. Runs without a reported TTS are left out.",
+                    "TTS: the time a run needs to reach the value, as reported (mean over runs); not total runtime. " +
+                    "Where no TTS was reported, total runtime stands in (faded, dotted marker); it can only overstate the TTS.",
             ) +
             timePlot(
-                "rt",
+                rtItems,
                 "Fastest total runtime to reach the optimum over submission time",
                 "Best (lowest) total runtime so far per approach, among submissions that reached the optimum. " +
                     "Total runtime covers the whole run, including overhead such as queueing, compilation or repeated shots.",
