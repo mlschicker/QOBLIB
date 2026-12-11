@@ -101,17 +101,11 @@ left for the reviewer to decide. The rules live in `POLICY_RULES` in
 | `tts-missing` | warning | Time to Solution is reported. |
 | `tts-exceeds-total` | error | Time to Solution does not exceed Total Runtime (both are averages over all runs). |
 | `date-future` | error | Date is not in the future (it decides who is credited with a best-known value). |
+| `bound-claim` | warning | An Optimality Bound is not verified automatically: the reviewer checks the solver log or other evidence for it. |
 
-Submissions that were merged before these rules were enforced do not all meet
-them. Pass `--legacy` to report every rule as a warning, for example when checking
-the whole repository:
-
-```bash
-uv run --project misc qoblib-check-submission --all . --legacy --quiet
-```
-
-On pull requests this is automatic: a submission folder that already exists on
-the base branch is checked with `--legacy`, a new one is checked strictly.
+Every rule applies to every submission. The only exception: the submission
+folders listed in [`ai_policy_exempt.txt`](ai_policy_exempt.txt) were merged
+before the AI policy (2026-10-13) and need no AI disclosure. That list is fixed.
 
 ## `update_bkv.py` — best-known values
 

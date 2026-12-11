@@ -34,6 +34,7 @@ from check_submission import (  # noqa: E402
     check_instance_readme,
     check_root_policy,
     check_row_policy,
+    load_ai_policy_exempt,
     parse_ai_disclosure,
     print_report,
     render_readme,
@@ -453,9 +454,9 @@ def _policy_row(**overrides: str) -> dict:
     return row
 
 
-def _row_findings(legacy: bool = False, **overrides: str) -> InstanceReport:
+def _row_findings(**overrides: str) -> InstanceReport:
     r = _report()
-    check_row_policy([_policy_row(**overrides)], r, legacy=legacy, today=TODAY)
+    check_row_policy([_policy_row(**overrides)], r, today=TODAY)
     return r
 
 
@@ -513,12 +514,32 @@ class TestRootPolicy(unittest.TestCase):
         self.assertTrue(r.ok)
         self.assertEqual(r.rule_hits, [])
 
-    def test_legacy_turns_the_failure_into_a_warning(self):
+    def test_exempt_submission_needs_no_disclosure(self):
         with tempfile.TemporaryDirectory() as d:
-            r = check_root_policy(Path(d), legacy=True)
+            root = Path(d) / "08-network" / "submissions" / "20250101_Old_Doe"
+            root.mkdir(parents=True)
+            r = check_root_policy(root, exempt={"08-network/submissions/20250101_Old_Doe"})
+            other = check_root_policy(root, exempt={"08-network/submissions/20250101_Other_Doe"})
         self.assertTrue(r.ok)
-        self.assertEqual(_rules(r, "warning"), ["ai-disclosure"])
-        self.assertTrue(any("legacy" in w for w in r.warnings))
+        self.assertEqual(r.rule_hits, [])
+        self.assertFalse(other.ok)
+
+    def test_exemption_matches_accented_names_in_either_unicode_form(self):
+        import unicodedata
+        with tempfile.TemporaryDirectory() as d:
+            name = unicodedata.normalize("NFD", "20260805_ISQR_García")
+            root = Path(d) / "06-portfolio" / "submissions" / name
+            root.mkdir(parents=True)
+            r = check_root_policy(root, exempt=load_ai_policy_exempt(REPO_ROOT / "misc" / "ci" / "ai_policy_exempt.txt"))
+        self.assertTrue(r.ok)
+
+    def test_exemption_list_is_fixed(self):
+        # Only the 54 folders merged before the AI policy (2026-10-13); the list must not grow.
+        exempt = load_ai_policy_exempt()
+        self.assertEqual(len(exempt), 54)
+        for key in exempt:
+            date = key.rsplit("/", 1)[-1][:8]
+            self.assertLessEqual(date, "20261013", key)
 
 
 class TestRowPolicy(unittest.TestCase):
@@ -590,12 +611,15 @@ class TestRowPolicy(unittest.TestCase):
         # One day ahead is tolerated (time zones).
         self.assertTrue(_row_findings(Date="2026-12-12").ok)
 
-    def test_legacy_reports_errors_as_warnings(self):
-        r = _row_findings(legacy=True, **{"# Runs": "1", "# Feasible Runs": "1", "# Successful Runs": "1",
-                                          "Hardware Specifications": ""})
-        self.assertTrue(r.ok)
-        self.assertEqual(sorted(_rules(r, "warning")), ["min-runs", "required-field"])
-        self.assertEqual(_rules(r, "error"), [])
+    def test_bound_is_flagged_for_the_reviewer(self):
+        proof = _row_findings(**{"Optimality Bound": "10"})
+        self.assertTrue(proof.ok)
+        self.assertEqual(_rules(proof, "warning"), ["bound-claim"])
+        self.assertIn("claims a proven optimum", proof.warnings[0])
+        gap = _row_findings(**{"Optimality Bound": "12"})
+        self.assertEqual(_rules(gap, "warning"), ["bound-claim"])
+        self.assertIn("reports a bound of 12", gap.warnings[0])
+        self.assertEqual(_row_findings(**{"Optimality Bound": "N/A"}).rule_hits, [])
 
 
 class TestInstanceReadme(unittest.TestCase):

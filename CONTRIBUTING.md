@@ -42,7 +42,7 @@ The checker fails a new submission when one of these points is not met:
 - `Time to Solution` does not exceed `Total Runtime` (both are averages over all runs).
 - `Date` is not in the future.
 
-It warns, and leaves the decision to the reviewer, when the `Reference` is missing or not a link, when `Time to Solution` is not reported, or when an instance `README.md` no longer matches its summary CSV.
+It warns, and leaves the decision to the reviewer, when the `Reference` is missing or not a link, when `Time to Solution` is not reported, when an instance `README.md` no longer matches its summary CSV, or when an `Optimality Bound` is reported. Bounds cannot be verified automatically, so name the solver in your README and include its log.
 
 ### What is required of a solution
 

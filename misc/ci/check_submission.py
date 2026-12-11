@@ -52,7 +52,6 @@ Usage:
     [--no-check]                         # disable automatic per-problem solution checker
     [--instance-pattern 'glob*']         # only check matching instance dir names
     [--generate-readme]                  # (re)create README.md from CSV pretty table
-    [--legacy]                           # policy rules as warnings (pre-existing submissions)
     [--strict-problem-match]             # require CSV Problem column == instance dir name
     [--verbose]
     [--quiet]
@@ -83,6 +82,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Iterable
 import subprocess
 import datetime
+import unicodedata
 import fnmatch
 import gzip
 import os
@@ -138,9 +138,9 @@ EXIT_CODE_LABELS = {
 #
 # These are the mechanical points of the contribution guidelines. Each finding is
 # tagged with its rule id, e.g. ``ERROR: [min-runs] ...``. "error" rules fail the
-# submission; "warning" rules are reported for the reviewer to decide. With
-# ``--legacy`` every rule is reported as a warning: use it for submissions that
-# were merged before the rules were enforced.
+# submission; "warning" rules are reported for the reviewer to decide. Every rule
+# applies to every submission. The one exception: submissions listed in
+# AI_POLICY_EXEMPT_FILE were merged before the AI policy and need no AI disclosure.
 # ---------------------------------------------------------------------------
 POLICY_RULES: Dict[str, Tuple[str, str]] = {
     "ai-disclosure": ("error",
@@ -165,7 +165,15 @@ POLICY_RULES: Dict[str, Tuple[str, str]] = {
         "Time to Solution does not exceed Total Runtime (both are averages over all runs)."),
     "date-future": ("error",
         "Date is not in the future (it decides who is credited with a best-known value)."),
+    "bound-claim": ("warning",
+        "An Optimality Bound is not verified automatically: the reviewer checks the solver "
+        "log or other evidence for it."),
 }
+
+# Submissions merged before the AI policy (commit 8d0104f5, 2026-10-13). They are
+# the only exception to any rule, and only to "ai-disclosure". The list is fixed:
+# it must not grow.
+AI_POLICY_EXEMPT_FILE = Path(__file__).resolve().parent / "ai_policy_exempt.txt"
 
 MIN_STOCHASTIC_RUNS = 5
 POLICY_REQUIRED_FIELDS = (
@@ -214,22 +222,18 @@ class InstanceReport:
     def info(self, msg: str) -> None:
         self.messages.append(f"INFO: {msg}")
 
-    def policy(self, rule: str, msg: str, legacy: bool = False) -> None:
+    def policy(self, rule: str, msg: str) -> None:
         """Record a finding of the submission policy rule ``rule`` (see POLICY_RULES).
 
         The rule's level decides whether this fails the instance or only warns.
-        With ``legacy`` set (submissions merged before the rules were enforced) a
-        failing rule is reported as a warning instead.
         """
         level = POLICY_RULES[rule][0]
-        if level == "error" and not legacy:
-            self.rule_hits.append(("error", rule))
+        self.rule_hits.append((level, rule))
+        if level == "error":
             self.ok = False
             self.messages.append(f"ERROR: [{rule}] {msg}")
         else:
-            self.rule_hits.append(("warning", rule))
-            suffix = " (not enforced: legacy submission)" if level == "error" else ""
-            self.warnings.append(f"WARNING: [{rule}] {msg}{suffix}")
+            self.warnings.append(f"WARNING: [{rule}] {msg}")
 
 
 def find_instance_dirs(root: Path, pattern: Optional[str]) -> List[Path]:
@@ -611,27 +615,49 @@ def parse_ai_disclosure(readme_text: str) -> Tuple[bool, Optional[str]]:
     return True, (match.group(1).lower() if match else None)
 
 
-def check_root_policy(root: Path, legacy: bool = False) -> InstanceReport:
-    """Rules about the submission as a whole (currently the AI disclosure)."""
+def load_ai_policy_exempt(path: Path = AI_POLICY_EXEMPT_FILE) -> set:
+    """Submission folders (``NN-problem/submissions/<name>``) exempt from the AI disclosure."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return set()
+    return {unicodedata.normalize("NFC", ln.strip())
+            for ln in lines if ln.strip() and not ln.lstrip().startswith("#")}
+
+
+def submission_key(root: Path) -> str:
+    """``NN-problem/submissions/<name>`` for a submission root, as in AI_POLICY_EXEMPT_FILE."""
+    root = root.resolve()
+    return unicodedata.normalize("NFC", f"{root.parent.parent.name}/{root.parent.name}/{root.name}")
+
+
+def check_root_policy(root: Path, exempt: Optional[set] = None) -> InstanceReport:
+    """Rules about the submission as a whole (currently the AI disclosure).
+
+    ``exempt`` defaults to the list in AI_POLICY_EXEMPT_FILE.
+    """
     report = InstanceReport(instance=ROOT_REPORT_NAME, path=root)
+    if exempt is None:
+        exempt = load_ai_policy_exempt()
+    if submission_key(root) in exempt:
+        report.info("AI disclosure: not required (merged before the AI policy).")
+        return report
     readme = root / "README.md"
     hint = ("It needs a section '## AI disclosure' that starts with one of: "
             "none, assisted, generated (see AI_POLICY.md).")
     if not readme.is_file():
-        report.policy("ai-disclosure", f"There is no README.md at the submission root. {hint}", legacy)
+        report.policy("ai-disclosure", f"There is no README.md at the submission root. {hint}")
         return report
     found, label = parse_ai_disclosure(readme.read_text(encoding="utf-8", errors="replace"))
     if not found:
         report.policy(
             "ai-disclosure",
             f"The README.md at the submission root has no 'AI disclosure' section. {hint}",
-            legacy,
         )
     elif label is None:
         report.policy(
             "ai-disclosure",
             "The 'AI disclosure' section does not start with one of: none, assisted, generated.",
-            legacy,
         )
     else:
         report.info(f"AI disclosure: {label}.")
@@ -640,7 +666,7 @@ def check_root_policy(root: Path, legacy: bool = False) -> InstanceReport:
 
 def check_instance_readme(
     instance: str, inst_dir: Path, rows: List[Dict[str, str]],
-    report: InstanceReport, legacy: bool = False,
+    report: InstanceReport,
 ) -> None:
     """The instance README must exist and its table must agree with the CSV.
 
@@ -653,7 +679,6 @@ def check_instance_readme(
             "instance-readme",
             "README.md is missing. Create it with: "
             "uv run --project misc qoblib-check-submission <submission_root> --generate-readme",
-            legacy,
         )
         return
     if not rows:
@@ -683,13 +708,12 @@ def check_instance_readme(
             "readme-stale",
             f"README.md does not match the summary CSV (rows: {fields}{more}). "
             "Re-run the checker with --generate-readme.",
-            legacy,
         )
 
 
 def check_row_policy(
     rows: List[Dict[str, str]], report: InstanceReport,
-    legacy: bool = False, today: Optional[datetime.date] = None,
+    today: Optional[datetime.date] = None,
 ) -> None:
     """Per-row guideline rules that need no solution file (see POLICY_RULES)."""
     today = today or datetime.datetime.now(datetime.timezone.utc).date()
@@ -699,16 +723,15 @@ def check_row_policy(
 
         missing = [col for col in POLICY_REQUIRED_FIELDS if _blank(cell(col))]
         if missing:
-            report.policy("required-field", f"Row {i}: required field(s) left empty: {', '.join(missing)}.", legacy)
+            report.policy("required-field", f"Row {i}: required field(s) left empty: {', '.join(missing)}.")
 
         reference = cell("Reference")
         if _blank(reference):
-            report.policy("reference", f"Row {i}: no Reference given.", legacy)
+            report.policy("reference", f"Row {i}: no Reference given.")
         elif not _LINK_RE.search(reference):
             report.policy(
                 "reference",
                 f"Row {i}: Reference is not a link to a paper, repository or documentation: '{reference[:80]}'.",
-                legacy,
             )
 
         runs = _parse_count(cell("# Runs"))
@@ -718,15 +741,13 @@ def check_row_policy(
             report.policy(
                 "min-runs",
                 f"Row {i}: a stochastic algorithm needs at least {MIN_STOCHASTIC_RUNS} runs, found # Runs = {runs}.",
-                legacy,
             )
         if runs is not None and feasible is not None and feasible > runs:
-            report.policy("run-counts", f"Row {i}: # Feasible Runs ({feasible}) exceeds # Runs ({runs}).", legacy)
+            report.policy("run-counts", f"Row {i}: # Feasible Runs ({feasible}) exceeds # Runs ({runs}).")
         if feasible is not None and successful is not None and successful > feasible:
             report.policy(
                 "run-counts",
                 f"Row {i}: # Successful Runs ({successful}) exceeds # Feasible Runs ({feasible}).",
-                legacy,
             )
 
         total = _parse_number(cell("Total Runtime"))
@@ -734,13 +755,23 @@ def check_row_policy(
         if tts is None:
             # Nothing to time when the run found no feasible solution.
             if feasible is None or feasible > 0:
-                report.policy("tts-missing", f"Row {i}: Time to Solution is not reported.", legacy)
+                report.policy("tts-missing", f"Row {i}: Time to Solution is not reported.")
         elif total is not None and tts > total * (1 + 1e-6) + 1e-9:
             report.policy(
                 "tts-exceeds-total",
                 f"Row {i}: Time to Solution ({tts:g}) exceeds Total Runtime ({total:g}); "
                 "both are averages over all runs.",
-                legacy,
+            )
+
+        bound = _parse_number(cell("Optimality Bound"))
+        if bound is not None:
+            objective = _parse_number(cell("Best Objective Value"))
+            proves = objective is not None and abs(objective - bound) <= 1e-9 * max(1.0, abs(objective))
+            what = "claims a proven optimum" if proves else f"reports a bound of {bound:g}"
+            report.policy(
+                "bound-claim",
+                f"Row {i}: the submission {what}. Bounds are not verified automatically: "
+                "the README should name the solver and point to its log.",
             )
 
         date_val = cell("Date")
@@ -751,7 +782,7 @@ def check_row_policy(
                 parsed = None
             # One day of slack for time zones.
             if parsed is not None and parsed > today + datetime.timedelta(days=1):
-                report.policy("date-future", f"Row {i}: Date {date_val} is in the future.", legacy)
+                report.policy("date-future", f"Row {i}: Date {date_val} is in the future.")
 
 
 # ---------------------------------------------------------------------------
@@ -1192,10 +1223,9 @@ def validate_instance(
             report.info("README.md generated successfully.")
         except Exception as e:
             report.fail(f"Failed to generate README.md: {e}")
-    legacy = getattr(args, "legacy", False)
     if rows:
-        check_instance_readme(instance, inst_dir, rows, report, legacy)
-        check_row_policy(rows, report, legacy)
+        check_instance_readme(instance, inst_dir, rows, report)
+        check_row_policy(rows, report)
 
     # 5) Auto per-problem checker (default; disabled by --no-check)
     if not args.no_check and solutions:
@@ -1273,10 +1303,6 @@ def main() -> None:
                         help="Generate README.md per instance from the CSV (overwrites if exists).")
     parser.add_argument("--strict-problem-match", action="store_true",
                         help="Require 'Problem' column in CSV to equal the instance directory name.")
-    parser.add_argument("--legacy", action="store_true",
-                        help="Report the submission policy rules (AI disclosure, run counts, README, "
-                             "runtimes, ...) as warnings instead of errors. For submissions that were "
-                             "merged before these rules were enforced, e.g. together with --all.")
     parser.add_argument("--verbose", action="store_true", help="Verbose output.")
     parser.add_argument("--quiet", action="store_true", help="Only show failed instances in the summary.")
     args = parser.parse_args()
@@ -1306,7 +1332,7 @@ def main() -> None:
                 print("WARNING: no instance subdirectories found in this submission.\n")
                 empty_submissions.append(rel)
                 continue
-            root_report = check_root_policy(sroot, args.legacy)
+            root_report = check_root_policy(sroot)
             print_report(reports, quiet=args.quiet, root_report=root_report)
             grand_total += len(reports)
             grand_pass += sum(1 for r in reports if r.ok)
@@ -1333,7 +1359,7 @@ def main() -> None:
         print("No instance subdirectories found matching criteria.", file=sys.stderr)
         sys.exit(2)
 
-    root_report = check_root_policy(root, args.legacy)
+    root_report = check_root_policy(root)
     print_report(reports, quiet=args.quiet, root_report=root_report)
 
     # Nonzero exit on any failure
