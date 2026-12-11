@@ -682,6 +682,7 @@ function renderSubmissionPlots(p, inst, submissions) {
             v: pNum(s.value),
             t: pDate(s.date),
             rt: pNum(s.runtime_total),
+            tts: pNum(s.time_to_solution),
             cat: catOf(s),
         }));
 
@@ -707,26 +708,36 @@ function renderSubmissionPlots(p, inst, submissions) {
         }
     }
 
-    // Plot 2: runtime to reach the optimum over time (only when several submissions hit the optimum).
+    // Plots 2a/2b: time to reach the optimum over submission time, once as total
+    // runtime and once as reported time to solution (TTS), which is the more useful
+    // comparison for quantum runs. Each plot needs two or more runs that
+    // reached the optimum and reported a positive time (the y axis is
+    // logarithmic).
     let plot2 = "";
     const optimal = inst.best_is_optimal ? (inst.best_value ?? inst.reference_solution_value ?? inst.bkv ?? null) : null;
     if (optimal != null) {
         const eps = 1e-6 * Math.max(1, Math.abs(Number(optimal)));
-        const optItems = parsed.filter(
-            (d) => Number.isFinite(d.v) && Math.abs(d.v - Number(optimal)) <= eps && Number.isFinite(d.rt) && d.rt > 0 && Number.isFinite(d.t),
-        );
-        if (optItems.length >= 2) {
-            const series = makeSeries(optItems, true, (d) => d.rt);
+        const atOpt = parsed.filter((d) => Number.isFinite(d.v) && Math.abs(d.v - Number(optimal)) <= eps && Number.isFinite(d.t));
+        const timePlot = (key, title, desc) => {
+            const items = atOpt.filter((d) => Number.isFinite(d[key]) && d[key] > 0);
+            if (items.length < 2) return "";
+            const series = makeSeries(items, true, (d) => d[key]);
             const svg = buildConvergenceChart(series, { yLog: true });
-            if (svg) {
-                plot2 = convChartCard(
-                    "Fastest runtime to reach the optimum over submission time",
-                    "Among submissions that reached the optimal objective, the best (lowest) total runtime achieved so far by each approach.",
-                    series,
-                    svg,
-                );
-            }
-        }
+            return svg ? convChartCard(title, desc, series, svg) : "";
+        };
+        plot2 =
+            timePlot(
+                "tts",
+                "Fastest time to solution (TTS) to reach the optimum over submission time",
+                "Best (lowest) reported TTS so far per approach, among submissions that reached the optimum. " +
+                    "TTS: the time a run needs to reach the value, as reported (mean over runs); not total runtime. Runs without a reported TTS are left out.",
+            ) +
+            timePlot(
+                "rt",
+                "Fastest total runtime to reach the optimum over submission time",
+                "Best (lowest) total runtime so far per approach, among submissions that reached the optimum. " +
+                    "Total runtime covers the whole run, including overhead such as queueing, compilation or repeated shots.",
+            );
     }
 
     // Plot 3: time series — one series per submission that has time_series data.
