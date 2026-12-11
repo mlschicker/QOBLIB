@@ -27,6 +27,7 @@ import re
 from pathlib import Path
 
 from . import config
+from .records import FILE_NAME as RECORDS_FILE
 from .text import normalize_portfolio_lambda
 
 
@@ -305,7 +306,8 @@ def read_solutions_folder(solutions_dir: Path, problem_id: str | None = None) ->
 
     # Per-instance solution files
     for sol_file in sorted(solutions_dir.rglob("*")):
-        if not sol_file.is_file() or sol_file.name.startswith(".") or sol_file.name == "README.md":
+        # README.md and the best-known records table are not solution files.
+        if not sol_file.is_file() or sol_file.name.startswith(".") or sol_file.name in ("README.md", RECORDS_FILE):
             continue
 
         inst, status = normalise_solution_stem(sol_file)

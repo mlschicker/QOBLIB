@@ -25,15 +25,23 @@ Attribution ("awarded to the first submission where it is found"):
     date break on submission name.
   * The curated ``reference`` is credited only when *no* submission reached that value
     (e.g. a literature result better than any submission).
+  * A reference marked *optimal* keeps the credit when a submission merely reproduces
+    its value later. If the previous records table credits a submission that still
+    holds the value, the optimal reference file was copied from submissions by an
+    earlier run, and that submission keeps the credit.
 
 When a submission strictly improves the value the reference file currently holds, its
 solution file is copied into ``NN-problem/solutions/`` (as ``<instance>.bst.<ext>`` or,
 when the submission asserts a proven optimum, ``<instance>.opt.<ext>``) so the folder
-reflects the true best. The result is written as a table inside ``solutions/README.md``
-between ``<!-- BKV:START -->`` / ``<!-- BKV:END -->`` markers (replacing any prior
-hand-written table); the ``Source`` column links to the crediting submission. The table
-is a pure function of the submissions and references, recomputed on every run — no
-extra state file is kept in the solutions folder.
+reflects the true best.
+
+The records are written to ``solutions/records.csv`` (see ``site_builder/records.py``),
+the machine-readable table every reader uses. The table inside ``solutions/README.md``
+between ``<!-- BKV:START -->`` / ``<!-- BKV:END -->`` markers is rendered from the same
+records; its ``Source`` column links to the crediting submission. Each run reads the
+previous ``records.csv`` for two things only: which submission an optimal reference file
+came from, and which value the solutions/ folder already holds (so a file is copied
+once). Running the script twice in a row changes nothing.
 
 Usage:
   python misc/update_bkv.py [--root .] [--check] [--summary-file PATH] [problem ...]
@@ -56,6 +64,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from site_builder import config
+from site_builder.records import REFERENCE, fmt_value, load_records, records_path, render_records
 from site_builder.solutions import (
     birkhoff_solution_is_exact,
     load_reference_map,
@@ -122,11 +131,7 @@ def _asserts_optimum(sub: dict, value: float) -> bool:
     return bound is not None and abs(bound - value) <= 1e-9 * max(1.0, abs(value))
 
 
-def _fmt_value(value: float) -> str:
-    """Render an objective compactly: integers without a trailing .0."""
-    if abs(value - round(value)) < 1e-9:
-        return str(int(round(value)))
-    return repr(value)
+_fmt_value = fmt_value
 
 
 def _load_reference_map(problem_dir: Path) -> dict[str, dict]:
@@ -180,7 +185,12 @@ def _solution_qualifies(problem_id: str, problem_dir: Path, inst: str, sol_path:
     return True
 
 
-def compute_records(problem_dir: Path, minimize: bool, feasibility: bool = False) -> dict[str, dict]:
+def compute_records(
+    problem_dir: Path,
+    minimize: bool,
+    feasibility: bool = False,
+    previous: dict[str, dict] | None = None,
+) -> dict[str, dict]:
     """Compute the best-known record for every instance of one problem by replaying all
     submissions in release-date order.
 
@@ -190,7 +200,13 @@ def compute_records(problem_dir: Path, minimize: bool, feasibility: bool = False
     curated ``reference`` is credited only when no submission reached that value (e.g.
     a literature result). When ``feasibility`` is set, objectives are ignored: the
     reference is kept and reported as "feasible".
+
+    ``previous`` is the last records table (:func:`site_builder.records.load_records`).
+    It decides whether an optimal reference that is also best came from a submission
+    (then the earliest submission at that value keeps the credit), and which value the
+    solutions/ folder already holds (a file is copied only to improve on it).
     """
+    previous = previous or {}
     ref_map = _load_reference_map(problem_dir)
     problem_id = problem_dir.name.split("-", 1)[0]
     # Passing the real instance names lets a row whose "Problem" column is
@@ -260,10 +276,22 @@ def compute_records(problem_dir: Path, minimize: bool, feasibility: bool = False
             best = min(values) if minimize else max(values)
             ref_is_best = ref_val is not None and not better(best, ref_val) and not better(ref_val, best)
             at_best = [c for c in sub_cands if not better(best, c["value"]) and not better(c["value"], best)]
-            if ref_is_best and ref_status == "optimal":
-                # A proven-optimal (or otherwise curated/literature) reference is kept as
-                # the source even if a later submission reproduced the value — it is not
-                # a submission result. (A submission can never *beat* a proven optimum.)
+            # Did the optimal reference file originate from a submission? When a
+            # submission proves a new optimum, apply_file_copies() stores its solution
+            # as ``<inst>.opt.*``, so on the next run the reference itself is optimal
+            # and best. The previous records still credit that submission; as long as
+            # it holds the value, the credit must not fall back to "reference".
+            prev_src = (previous.get(inst) or {}).get("source")
+            from_submission = prev_src not in (None, REFERENCE) and any(
+                c["source"] == prev_src for c in at_best)
+            if ref_is_best and ref_status == "optimal" and from_submission:
+                # Earliest submission at the value (by Date), like every other row. The
+                # value is proven optimal even if that submission did not assert it.
+                current = dict(at_best[0])
+                current["status"] = "optimal"
+            elif ref_is_best and ref_status == "optimal":
+                # A curated/literature optimum is kept as the source even if a later
+                # submission reproduced the value: it is not a submission result.
                 current = {"value": ref_val, "status": "optimal", "source": "reference",
                            "date": "", "is_reference": True, "sub_dir": None, "sol_path": None}
             elif at_best:
@@ -284,12 +312,15 @@ def compute_records(problem_dir: Path, minimize: bool, feasibility: bool = False
             continue
 
         # The on-disk solution file is (re)written only when a submission wins and it is
-        # a strict numeric improvement over what the reference file currently holds (or
-        # there is no reference file at all). Ties leave the existing file untouched.
+        # a strict numeric improvement over what solutions/ already holds: the value of
+        # the previous record, or (for an instance not recorded yet) of the reference
+        # file. Ties leave the existing file untouched.
+        prev = previous.get(inst)
+        held = prev["value"] if prev is not None and prev.get("value") is not None else ref_val
         current["changed"] = not current["is_reference"] and (
-            ref is None or (ref_val is not None and better(current["value"], ref_val))
+            (prev is None and ref is None) or (held is not None and better(current["value"], held))
         )
-        current["prev_value"] = ref_val
+        current["prev_value"] = held
         records[inst] = current
 
     return records
@@ -468,7 +499,8 @@ def process_problem(problem_dir: Path, do_write: bool, changes: list[str]) -> bo
     feasibility = problem_id in FEASIBILITY
     solutions_dir = problem_dir / "solutions"
 
-    records = compute_records(problem_dir, minimize, feasibility=feasibility)
+    previous = load_records(problem_dir)
+    records = compute_records(problem_dir, minimize, feasibility=feasibility, previous=previous)
     if not records:
         return False
 
@@ -480,8 +512,20 @@ def process_problem(problem_dir: Path, do_write: bool, changes: list[str]) -> bo
     if len(changes) > before:
         changed = True
 
-    # 2) Regenerate the best-known table inside solutions/README.md. The section
-    #    doubles as the persisted provenance (parsed back on the next run).
+    # 2) Write the machine-readable records table.
+    table = records_path(problem_dir)
+    new_table = render_records({
+        inst: {**rec, "source": REFERENCE if rec["is_reference"] else rec["source"]}
+        for inst, rec in records.items()
+    })
+    old_table = table.read_text(encoding="utf-8") if table.exists() else None
+    if new_table != old_table:
+        changed = True
+        changes.append(f"  ~ {problem_dir.name}/solutions/{table.name} updated ({len(records)} instances)")
+        if do_write:
+            table.write_text(new_table, encoding="utf-8")
+
+    # 3) Regenerate the human-readable table inside solutions/README.md.
     section = render_section(records, feasibility=feasibility)
     if write_readme_section(solutions_dir, section, do_write):
         changed = True
