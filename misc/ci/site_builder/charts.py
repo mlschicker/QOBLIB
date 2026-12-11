@@ -198,7 +198,9 @@ def _fmt_time(v) -> str:
     a = abs(v)
     if a != 0 and (a >= 1e5 or a < 1e-3):
         return _js_exponential(v, 1)
-    dp = 2 if a < 10 else (1 if a < 1000 else 0)
+    # Below 0.01 s keep 3 decimals, so 0.001 reads "0.001", not "0" (which
+    # would look like the zero row).
+    dp = 3 if a < 0.01 else 2 if a < 10 else (1 if a < 1000 else 0)
     return _num_locale(v, dp)
 
 
@@ -501,6 +503,26 @@ def _axes(m_l, m_t, m_b, m_r, w, h) -> str:
     )
 
 
+def _zero_row(m_l, m_r, m_b, w, h, zr, zero_y) -> str:
+    """A separate "0" row below a log y axis (a log axis cannot place 0).
+
+    A shaded band, a dashed separator and a "//" break in the y axis mark the
+    row as outside the log scale. Mirrors buildConvergenceChart in instance.js.
+    """
+    brk = h - m_b - zr + 6
+    return (
+        f'<rect x="{m_l}" y="{_f1(brk + 3)}" width="{w - m_r - m_l}" height="{_f1(h - m_b - brk - 3)}" '
+        f'style="fill:var(--muted);fill-opacity:.08" />'
+        f'<line class="conv-grid-minor" x1="{m_l}" y1="{_f1(brk)}" x2="{w - m_r}" y2="{_f1(brk)}" stroke-dasharray="4 4" />'
+        f'<line class="conv-grid" x1="{m_l}" y1="{_f1(zero_y)}" x2="{w - m_r}" y2="{_f1(zero_y)}" />'
+        f'<rect x="{m_l - 6}" y="{_f1(brk - 3)}" width="12" height="6" style="fill:var(--surface, var(--bg, #fff))" />'
+        f'<line class="conv-axis-line" x1="{m_l - 5}" y1="{_f1(brk + 1)}" x2="{m_l + 1}" y2="{_f1(brk - 5)}" />'
+        f'<line class="conv-axis-line" x1="{m_l - 1}" y1="{_f1(brk + 5)}" x2="{m_l + 5}" y2="{_f1(brk - 1)}" />'
+        f'<text class="conv-tick" text-anchor="end" x="{m_l - 8}" y="{_f1(zero_y + 3)}">'
+        f'<title>Reported as 0: shown on its own row, below the log scale</title>0</text>'
+    )
+
+
 def _cactus_body(series, field, dims, y_title_txt) -> str:
     """Shared renderer for both the runtime cactus and the TTS cactus.
 
@@ -508,7 +530,8 @@ def _cactus_body(series, field, dims, y_title_txt) -> str:
     Exact submissions (proven optimal) are drawn with a solid line + filled circle;
     heuristics with a dashed line + open diamond marker. A TTS entry with
     ``proxy`` set is a total runtime standing in for an unreported TTS: its
-    marker is faded with a dotted outline and its tooltip says so.
+    marker is faded with a dotted outline and its tooltip says so. Times of
+    exactly 0 go on a separate "0" row below the log scale (see _zero_row).
     """
     w, h = dims
     live = [s for s in series if s[field]]
@@ -521,12 +544,17 @@ def _cactus_body(series, field, dims, y_title_txt) -> str:
     pos = [t for t in all_rts if t > 0]
     floor = min(pos) if pos else 1e-3
     clamp = lambda t: t if t > 0 else floor
+    has_zero = any(t == 0 for t in all_rts)
+    zr = 34 if has_zero else 0  # px reserved at the bottom for the zero row
+    zero_y = h - m_b - 10
 
     # Y (runtime, log): tight axis snapped to nice 1-2-5 bounds (a max of 16 s ends
     # at 20, not 100), labelled 1-2-5 ticks + faint minor guides. lo/hi are the
     # log10 endpoints used for positioning. X (instances solved): integer counts.
     y_min_v = min(clamp(t) for t in all_rts)
     y_max_v = max(clamp(t) for t in all_rts)
+    if has_zero and not pos:  # only zeros: any decade will do
+        y_min_v = y_max_v = 1.0
     lo_v, hi_v, yticks, y_minor = _nice_log_axis(y_min_v, y_max_v, max_major=6)
     if not yticks:
         yticks = [lo_v, hi_v]
@@ -541,7 +569,10 @@ def _cactus_body(series, field, dims, y_title_txt) -> str:
     # Inset the point row a little from both side frames (the first point is at
     # count 1, the last at x_max — map that span into 4%..96% of the plot width).
     x_px = lambda c: m_l + (w - m_l - m_r) * (0.5 if x_max <= 1 else 0.04 + 0.92 * (c / x_max))
-    y_px = lambda t: h - m_b - (h - m_t - m_b) * ((math.log10(clamp(t)) - lo) / ((hi - lo) or 1))
+    def y_px(t):
+        if has_zero and t == 0:
+            return zero_y
+        return h - m_b - zr - (h - m_t - m_b - zr) * ((math.log10(clamp(t)) - lo) / ((hi - lo) or 1))
 
     xticks: list = []
     step = max(1, math.ceil(x_max / 6))
@@ -621,13 +652,16 @@ def _cactus_body(series, field, dims, y_title_txt) -> str:
                 )
         parts.append(f'<g data-series="{_esc(s["key"])}">{line}{"".join(dot_parts)}</g>')
 
-    body = grid + _axes(m_l, m_t, m_b, m_r, w, h) + y_labels + x_labels + x_title_el + y_title_el + "".join(parts)
+    zero = _zero_row(m_l, m_r, m_b, w, h, zr, zero_y) if has_zero else ""
+    body = (grid + _axes(m_l, m_t, m_b, m_r, w, h) + zero + y_labels + x_labels
+            + x_title_el + y_title_el + "".join(parts))
     metric = ("time-to-solution (total runtime where no time-to-solution was reported)"
               if field == "tts" else "total runtime")
     label = (
         f"Cactus plot: cumulative number of instances solved (horizontal) versus "
         f"{metric} in seconds on a log scale (vertical), one line per method group; "
         f"lower-right is better."
+        + (" Times of 0 are shown on a separate row below the log scale." if has_zero else "")
     )
     return _svg(w, h, body, aria_label=label)
 
