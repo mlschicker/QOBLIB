@@ -687,13 +687,19 @@ def _render_submissions(html_text: str, submission_groups, problems) -> str:
 LB_LEGEND = (
     "Records are grouped by problem — expand a section for its table. One record per "
     "instance, from the best-known records. First found: the first submission "
-    "that reached the best value with a solution file. Faster: the latest "
-    "submission that reached it with a lower reported time to solution than every "
-    "earlier one. Proved by: the first submission whose optimality bound "
+    "that reached the best value with a solution file. Fastest TTS: of the "
+    "submissions that reached the best value, the one with the lowest reported time "
+    "to solution (TTS, the time a run needs to reach the value, as reported by the "
+    "submitter; not total runtime). Proved by: the first submission whose optimality bound "
     "proves the value optimal; \u201cbound\u201d marks a proof by a reported bound "
     "alone. Bound: the tightest reported bound of an unproven instance. "
     "Times and bounds are reported by the submitters and are not checked. "
     "\u201cSubs\u201d counts the feasible submissions for that instance."
+)
+
+
+LB_TTS_TIP = (
+    "Time to solution (TTS): the time a run needs to reach the best-known value, as reported by the submitter (mean over runs). Not total runtime, and not normalised for hardware."
 )
 
 
@@ -741,6 +747,12 @@ def _lb_attribution_record(pid, inst, raw_subs):
     if not n_subs and not any(c and c.get("dir") != "reference" for c in credits):
         return None
     faster = rec.get("faster") or []
+    if faster:
+        fastest = faster[-1]
+    elif found.get("dir") != "reference" and found.get("time_to_solution") is not None:
+        fastest = found
+    else:
+        fastest = None
     return {
         "problem_id": pid,
         "instance": inst["name"],
@@ -748,8 +760,7 @@ def _lb_attribution_record(pid, inst, raw_subs):
         "value": _cnum(_best_value(inst)),
         "found": found,
         "category": found.get("category"),
-        "faster": faster[-1] if faster else None,
-        "n_faster": len(faster),
+        "fastest": fastest,
         "proved": rec.get("proved_by"),
         "proof": rec.get("proof") or "",
         "bound": None if rec.get("proved_by") else rec.get("bound"),
@@ -764,12 +775,12 @@ def _lb_record_row(r) -> str:
     found = r["found"]
     found_date = found.get("date") or ""
     cat = _cat_badge(r["category"]) if r["category"] else "—"
-    if r["faster"]:
-        tts = r["faster"].get("time_to_solution")
-        more = f' <span style="color:var(--muted)">+{r["n_faster"] - 1}</span>' if r["n_faster"] > 1 else ""
-        faster = f'{_lb_credit_html(pid, r["faster"])} <span class="mono">{_fmt_sec(tts)}</span>{more}'
+    if r["fastest"]:
+        tts = r["fastest"].get("time_to_solution")
+        fastest = (f'{_lb_credit_html(pid, r["fastest"])} '
+                   f'<span class="mono" title="{_esc(LB_TTS_TIP)}">{_fmt_sec(tts)}</span>')
     else:
-        faster = "—"
+        fastest = "—"
     proved = _lb_credit_html(pid, r["proved"]) if r["proved"] else "—"
     if r["proof"] == "bound":
         proved += (' <span class="badge b-tag" title="Proven by a reported optimality bound alone; '
@@ -788,7 +799,7 @@ def _lb_record_row(r) -> str:
                     <td>{_lb_credit_html(pid, found)}</td>
                     <td>{cat}</td>
                     <td class="mono">{_esc(found_date or '-')}</td>
-                    <td>{faster}</td>
+                    <td>{fastest}</td>
                     <td>{proved}</td>
                     <td class="num">{bound}</td>
                     <td class="num">{r['n_subs']}</td>
@@ -822,7 +833,7 @@ def _lb_problem_section(pid, pname, records, open_section: bool) -> str:
                 <th>First found</th>
                 <th>Type</th>
                 <th>Date</th>
-                <th title="Later submission that reached the value with a lower reported time to solution">Faster</th>
+                <th title="{_esc(LB_TTS_TIP)}">Fastest TTS</th>
                 <th>Proved by</th>
                 <th style="text-align:right" title="Tightest reported optimality bound (not checked)">Bound</th>
                 <th style="text-align:right">Subs</th>

@@ -41,6 +41,8 @@ const CAT_ORDER = ["classical", "quantum_sim", "quantum_hw"];
 // it faster later, who proved it optimal and how, and the tightest bound.
 // ---------------------------------------------------------------------------
 
+const TTS_TIP = "Later submissions that reached the value with a lower time to solution (TTS) than every earlier one, oldest first. Time to solution (TTS): the time a run needs to reach the best-known value, as reported by the submitter (mean over runs). Not total runtime, and not normalised for hardware.";
+
 function creditHtml(pid, credit) {
     if (!credit) return "-";
     if (credit.dir === "reference") return "Reference solution";
@@ -51,8 +53,10 @@ function creditHtml(pid, credit) {
 function attributionHtml(pid, inst) {
     const rec = inst.record;
     if (!rec || !rec.found_by) return "";
-    const faster = (rec.faster || []).map((c) =>
-        `${creditHtml(pid, c)}${c.time_to_solution != null ? ` <span class="mono">${fmtSec(Number(c.time_to_solution))}</span>` : ""}`).join("<br>");
+    const tts = (c) => (c.time_to_solution != null
+        ? ` <span style="color:var(--muted)">· TTS</span> <span class="mono">${fmtSec(Number(c.time_to_solution))}</span>`
+        : "");
+    const faster = (rec.faster || []).map((c) => `${creditHtml(pid, c)}${tts(c)}`).join("<br>");
     let proved = rec.proved_by ? creditHtml(pid, rec.proved_by) : "Not proven";
     if (rec.proof === "bound") {
         proved += ' <span class="badge b-tag" title="Proven by a reported optimality bound alone; bounds are not checked">bound</span>';
@@ -64,8 +68,8 @@ function attributionHtml(pid, inst) {
     return `
             <div class="ss-title">Best-known record</div>
             <div class="d-meta">
-                <div class="mr"><span class="mk">First found by</span><span class="mv">${creditHtml(pid, rec.found_by)}</span></div>
-                ${faster ? `<div class="mr"><span class="mk" title="Later submissions that reached the value with a lower reported time to solution, oldest first">Faster</span><span class="mv">${faster}</span></div>` : ""}
+                <div class="mr"><span class="mk">First found by</span><span class="mv">${creditHtml(pid, rec.found_by)}${rec.found_by.dir !== "reference" ? tts(rec.found_by) : ""}</span></div>
+                ${faster ? `<div class="mr"><span class="mk" title="${TTS_TIP}">Faster TTS</span><span class="mv">${faster}</span></div>` : ""}
                 <div class="mr"><span class="mk">Proved optimal by</span><span class="mv">${proved}</span></div>
                 ${bound}
             </div>`;
@@ -77,7 +81,7 @@ function creditMarks(rec, s) {
     const dir = s._source_dir;
     let out = "";
     if (rec.found_by?.dir === dir) out += ' <span title="First to reach the best-known value">★</span>';
-    if ((rec.faster || []).some((c) => c.dir === dir)) out += ' <span title="Reached the best-known value faster than every earlier submission">⚡</span>';
+    if ((rec.faster || []).some((c) => c.dir === dir)) out += ' <span title="Reached the best-known value with a lower time to solution (TTS) than every earlier submission">⚡</span>';
     if (rec.proved_by?.dir === dir) {
         out += rec.proof === "bound"
             ? ' <span title="First to prove the value optimal, by a reported bound alone">✓<sub>b</sub></span>'
@@ -1118,7 +1122,8 @@ async function initInstancePage() {
                                     <th>Approach</th>
                                     <th>Type</th>
                                     <th>Reference</th>
-                                    <th style="text-align:right">Runtime (s)</th>
+                                    <th style="text-align:right" title="Time to solution: the time a run needs to reach its best objective, as reported (mean over runs)">TTS (s)</th>
+                                    <th style="text-align:right" title="Total runtime as reported (mean over runs)">Total runtime (s)</th>
                                     <th>Remarks</th>
                                 </tr>
                             </thead>
@@ -1137,6 +1142,7 @@ async function initInstancePage() {
                                                 <td>${qFmtText(s.modeling_approach || s.algorithm_type)}</td>
                                                 <td title="${qEsc((qCATS[catOf(s)] || qCATS.classical).label)}">${catBadge(catOf(s))}</td>
                                                 <td title="${qEsc(s.reference || "")}">${qFmtText(s.reference)}</td>
+                                                <td class="num">${qFmtMaybeNum(s.time_to_solution)}</td>
                                                 <td class="num">${qFmtMaybeNum(s.runtime_total)}</td>
                                                 <td>${infeasible ? '<span class="badge b-tag">infeasible</span> ' : ""}${(() => { const full = s.remarks || s.workflow || s.hardware || ""; if (!full) return "-"; const short = full.length > 80 ? full.slice(0, 80) + "…" : full; return full.length > 80 ? `<span class="remarks-short" title="Click to expand">${qEsc(short)}</span><span class="remarks-full" hidden>${qEsc(full)}</span><button class="remarks-toggle" type="button" aria-expanded="false" aria-label="Expand remarks">▾</button>` : qEsc(full); })()}</td>
                                             </tr>`;
@@ -1146,7 +1152,7 @@ async function initInstancePage() {
                             </tbody>
                         </table>
                     </div>
-                    <div class="table-legend" style="margin:.25rem 0 .6rem;color:var(--muted)">Rank markers: 1 ▲, 2 ◆, 3 ●. ${viewInst.record ? "★ = first to reach the best-known value, ⚡ = reached it faster than every earlier submission, ✓ = first to prove it optimal (✓<sub>b</sub>: by a reported bound alone; bounds are not checked)." : "★ = first submission to reach the best known/best submitted objective."}</div>
+                    <div class="table-legend" style="margin:.25rem 0 .6rem;color:var(--muted)">Rank markers: 1 ▲, 2 ◆, 3 ●. ${viewInst.record ? "★ = first to reach the best-known value, ⚡ = reached it with a lower time to solution (TTS) than every earlier submission, ✓ = first to prove it optimal (✓<sub>b</sub>: by a reported bound alone; bounds are not checked)." : "★ = first submission to reach the best known/best submitted objective."}</div>
                     `
                     : '<div class="empty-state">No submissions are available for this instance yet.</div>'
             }`;

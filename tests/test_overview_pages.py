@@ -434,9 +434,24 @@ class TestRenderLeaderboard(unittest.TestCase):
         out = re.sub(r"\s+", " ", out)
         self.assertEqual(out.count("data-export-key"), 2)
         self.assertNotIn("name=g3", out)
-        self.assertIn('id=b" title="b">Bo</a> <span class="mono">1.5 s</span>', out)
+        self.assertIn('id=b" title="b">Bo</a> <span class="mono" title="Time to solution (TTS)', out)
+        self.assertIn('>1.5 s</span>', out)
+        self.assertIn("Fastest TTS", out)
         self.assertIn('title="c">Cy</a> <span class="badge b-tag"', out)
         self.assertIn('<span title="Reported by Cy; not checked">9</span>', out)
+
+    def test_fastest_is_the_first_finder_without_later_speedups(self):
+        groups = [{
+            "id": "07", "name": "Independent Set", "columns": [],
+            "instances": [{"name": "g1", "status": "best_known", "best_value": 10.0, "raw_url": "https://ex/r",
+                           "record": _record("a", found_by={"dir": "a", "submitter": "Ada", "date": "2026-01-02",
+                                                            "category": "classical", "time_to_solution": 3.0})}],
+        }]
+        subs = {"07": {"g1": [{"submitter": "Ada", "value": 10.0, "n_feasible": "1", "_source_dir": "a"}]}}
+        problems = [{"id": "07", "name": "Independent Set", "minimize": False}]
+        out = re.sub(r"\s+", " ", O._render_leaderboard(_shell("leaderboard.html"), problems, groups, subs))
+        self.assertIn('id=a" title="a">Ada</a> <span class="mono" title="Time to solution (TTS)', out)
+        self.assertIn(">3 s</span>", out)
 
 
 class TestRenderProblemDetail(unittest.TestCase):

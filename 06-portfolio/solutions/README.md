@@ -22,12 +22,13 @@ Higher $\lambda$ values indicate a greater emphasis on risk control within the m
 
 > Auto-generated — the best-known value for each instance and the first source
 > (a submission directory, or `reference` for a curated reference solution)
-> that reached it. **Faster**: later submissions that reached it with a lower
-> reported time to solution. **Proved by**: the first source whose optimality
+> that reached it. **Faster TTS**: later submissions that reached it with a lower
+> reported time to solution (TTS: the time a run needs to reach the value, as
+> reported; not total runtime). **Proved by**: the first source whose optimality
 > bound proves it optimal; *(bound)* marks a proof by a reported bound alone.
 > **Bound**: the tightest reported optimality bound. Bounds are not checked.
 
-| Instance | Best Known | Status | Source | Date | Faster | Proved by | Bound |
+| Instance | Best Known | Status | Source | Date | Faster TTS | Proved by | Bound |
 | :------- | ---------: | :----- | :----- | :--- | :----- | :-------- | ----: |
 | a003_t02_orig | -204.0878963861868 | best known | reference | — | — | — | — |
 | a010_t10_orig_b004_l0 | -110541 | optimal | reference | — | — | reference | -110541 |
