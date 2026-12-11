@@ -129,7 +129,7 @@ def collect_portfolio_instance_sources(problem_dir: Path) -> dict[str, dict]:
 _PORTFOLIO_CHILD_FIELDS = (
     "name", "status", "best_value", "bkv", "reference_solution_value",
     "reference_solution_url", "best_source_url", "best_source_label",
-    "best_source_type", "best_is_optimal", "models",
+    "best_source_type", "best_is_optimal", "models", "record",
 )
 
 

@@ -35,6 +35,57 @@ const {
 
 const CAT_ORDER = ["classical", "quantum_sim", "quantum_hw"];
 
+// ---------------------------------------------------------------------------
+// Attribution of the best-known value, from the records table (attached to the
+// instance as `inst.record` by the site builder): who found it first, who found
+// it faster later, who proved it optimal and how, and the tightest bound.
+// ---------------------------------------------------------------------------
+
+function creditHtml(pid, credit) {
+    if (!credit) return "-";
+    if (credit.dir === "reference") return "Reference solution";
+    const name = `<a class="rlink" href="${qSubmissionUrl(pid, credit.dir)}" title="${qEsc(credit.dir)}">${qEsc(credit.submitter || credit.dir)}</a>`;
+    return credit.date ? `${name} <span class="mono">${qEsc(qFmtDate(credit.date))}</span>` : name;
+}
+
+function attributionHtml(pid, inst) {
+    const rec = inst.record;
+    if (!rec || !rec.found_by) return "";
+    const faster = (rec.faster || []).map((c) =>
+        `${creditHtml(pid, c)}${c.time_to_solution != null ? ` <span class="mono">${fmtSec(Number(c.time_to_solution))}</span>` : ""}`).join("<br>");
+    let proved = rec.proved_by ? creditHtml(pid, rec.proved_by) : "Not proven";
+    if (rec.proof === "bound") {
+        proved += ' <span class="badge b-tag" title="Proven by a reported optimality bound alone; bounds are not checked">bound</span>';
+    }
+    let bound = "";
+    if (!rec.proved_by && rec.bound != null) {
+        bound = `<div class="mr"><span class="mk">Best bound</span><span class="mv">${qFmtNum(rec.bound)} <span style="color:var(--muted)">reported by</span> ${creditHtml(pid, rec.bound_by)} <span style="color:var(--muted)">(not checked)</span></span></div>`;
+    }
+    return `
+            <div class="ss-title">Best-known record</div>
+            <div class="d-meta">
+                <div class="mr"><span class="mk">First found by</span><span class="mv">${creditHtml(pid, rec.found_by)}</span></div>
+                ${faster ? `<div class="mr"><span class="mk" title="Later submissions that reached the value with a lower reported time to solution, oldest first">Faster</span><span class="mv">${faster}</span></div>` : ""}
+                <div class="mr"><span class="mk">Proved optimal by</span><span class="mv">${proved}</span></div>
+                ${bound}
+            </div>`;
+}
+
+// Credit markers for one submission row: ★ first found, ⚡ faster, ✓ proved.
+function creditMarks(rec, s) {
+    if (!rec || !s._source_dir) return "";
+    const dir = s._source_dir;
+    let out = "";
+    if (rec.found_by?.dir === dir) out += ' <span title="First to reach the best-known value">★</span>';
+    if ((rec.faster || []).some((c) => c.dir === dir)) out += ' <span title="Reached the best-known value faster than every earlier submission">⚡</span>';
+    if (rec.proved_by?.dir === dir) {
+        out += rec.proof === "bound"
+            ? ' <span title="First to prove the value optimal, by a reported bound alone">✓<sub>b</sub></span>'
+            : ' <span title="First to prove the value optimal">✓</span>';
+    }
+    return out;
+}
+
 function catOf(s) {
     return (s && s.category) || qClassify(s);
 }
@@ -1050,6 +1101,8 @@ async function initInstancePage() {
                 ${viewInst.reference_solution_url ? `<a class="btn btn-ghost" href="${qSafeHref(viewInst.reference_solution_url)}" target="_blank" rel="noopener">Download Solution</a>` : ""}
             </div>
 
+            ${attributionHtml(p.id, viewInst)}
+
             ${renderFrontier(childIdx)}
 
             ${renderSubmissionPlots(p, viewInst, subs)}
@@ -1083,7 +1136,7 @@ async function initInstancePage() {
                                             const showObjective = !(isMarketSplit && infeasible);
                                             return `
                                             <tr>
-                                                <td class="mono" style="text-align:center">${idx + 1} ${rankSymbol(idx + 1)}${firstBestKnownSubmission === s ? " ★" : ""}</td>
+                                                <td class="mono" style="text-align:center">${idx + 1} ${rankSymbol(idx + 1)}${viewInst.record ? creditMarks(viewInst.record, s) : (firstBestKnownSubmission === s ? " ★" : "")}</td>
                                                 <td class="num" style="font-weight:600">${showObjective ? qFmtNum(s.value) : "-"}</td>
                                                 <td>${s._source_dir ? `<a class="rlink" href="${qSubmissionUrl(p.id, s._source_dir)}">${qFmtText(s.submitter || s.author)}</a>` : qFmtText(s.submitter || s.author)}</td>
                                                 <td class="mono">${qEsc(qFmtDate(s.date))}</td>
@@ -1099,7 +1152,7 @@ async function initInstancePage() {
                             </tbody>
                         </table>
                     </div>
-                    <div class="table-legend" style="margin:.25rem 0 .6rem;color:var(--muted)">Rank markers: 1 ▲, 2 ◆, 3 ●, ★ = first submission to reach the best known/best submitted objective.</div>
+                    <div class="table-legend" style="margin:.25rem 0 .6rem;color:var(--muted)">Rank markers: 1 ▲, 2 ◆, 3 ●. ${viewInst.record ? "★ = first to reach the best-known value, ⚡ = reached it faster than every earlier submission, ✓ = first to prove it optimal (✓<sub>b</sub>: by a reported bound alone; bounds are not checked)." : "★ = first submission to reach the best known/best submitted objective."}</div>
                     `
                     : '<div class="empty-state">No submissions are available for this instance yet.</div>'
             }`;

@@ -109,7 +109,7 @@ INSTANCE_LIST_FIELDS = (
 
 # Per-instance fields the leaderboard aggregate reads. Trimmed per-λ list keyed by
 # instance name (portfolio keeps one champion row per λ; see _write_problem_chunks).
-_LB_INST_FIELDS = ("name", "status", "best_value", "bkv")
+_LB_INST_FIELDS = ("name", "status", "best_value", "bkv", "record")
 
 
 def _write_problem_chunks(problem_id: str, problem_dir: Path, data: dict, problems_root: Path) -> tuple[list[dict], int, dict, list[dict], dict, dict, list[dict]]:
