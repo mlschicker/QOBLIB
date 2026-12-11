@@ -770,6 +770,10 @@ def _scaling_svg(groups, size_label, dims) -> str:
     rpos = [r for r in rts if r > 0]
     rfloor = min(rpos) if rpos else 1e-3
     clamp_r = lambda r: r if r > 0 else rfloor
+    # Runtimes of exactly 0 go on a separate "0" row below the log y axis.
+    has_zero = any(pt["rt"] == 0 and pt["size"] is not None and pt["size"] > 0 for pt in pts)
+    zr = 34 if has_zero else 0  # px reserved at the bottom for the zero row
+    zero_y = h - m_b - 10
 
     # X (instance size): a log axis only makes sense when the sizes span a wide
     # multiplicative range. For problems like LABS the size is a small linear
@@ -801,13 +805,19 @@ def _scaling_svg(groups, size_label, dims) -> str:
 
     # Y (runtime): always log — runtimes genuinely span orders of magnitude.
     y_lo_v, y_hi_v, yticks, y_minor = _nice_log_axis(
-        min(clamp_r(r) for r in rts), max(clamp_r(r) for r in rts), max_major=5
+        min(clamp_r(r) for r in rts) if rpos or not has_zero else 1.0,
+        max(clamp_r(r) for r in rts) if rpos or not has_zero else 1.0,
+        max_major=5,
     )
     ylo, yhi = _pad(math.log10(y_lo_v), math.log10(y_hi_v))
     if not yticks:
         yticks = [y_lo_v, y_hi_v]
 
-    y_px = lambda r: h - m_b - (h - m_t - m_b) * ((math.log10(clamp_r(r)) - ylo) / ((yhi - ylo) or 1))
+    def y_px(r):
+        if has_zero and r == 0:
+            return zero_y
+        return h - m_b - zr - (h - m_t - m_b - zr) * ((math.log10(clamp_r(r)) - ylo) / ((yhi - ylo) or 1))
+
     grid = "".join(
         f'<line class="conv-grid-minor" x1="{m_l}" y1="{_f1(y_px(v))}" x2="{w - m_r}" y2="{_f1(y_px(v))}" />'
         for v in y_minor
@@ -850,10 +860,13 @@ def _scaling_svg(groups, size_label, dims) -> str:
         )
         parts.append(f'<g data-series="{_esc(g["key"])}">{circles}</g>')
 
-    body = grid + _axes(m_l, m_t, m_b, m_r, w, h) + y_labels + x_labels + x_title + y_title + "".join(parts)
+    zero = _zero_row(m_l, m_r, m_b, w, h, zr, zero_y) if has_zero else ""
+    body = (grid + _axes(m_l, m_t, m_b, m_r, w, h) + zero + y_labels + x_labels
+            + x_title + y_title + "".join(parts))
     label = (
         f"Scaling plot: fastest feasible runtime in seconds on a log scale (vertical) "
         f"versus {size_label} (horizontal), one series per method group."
+        + (" Runtimes of 0 are shown on a separate row below the log scale." if has_zero else "")
     )
     return _svg(w, h, body, aria_label=label)
 

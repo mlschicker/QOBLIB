@@ -291,5 +291,20 @@ class ZeroRowTests(unittest.TestCase):
         self.assertEqual(set(self._cys(svg)), {300 - 44 - 10})
 
 
+    def test_scaling_zero_row(self):
+        h = 300
+        groups = [{"key": "g", "name": "G", "color": "#000",
+                   "points": [{"size": 10, "rt": 0, "inst": "a"},
+                              {"size": 20, "rt": 0.5, "inst": "b"},
+                              {"size": 40, "rt": 3, "inst": "c"}]}]
+        svg = charts._scaling_svg(groups, "Nodes", (720, h))
+        self.assertIn("own row, below the log scale</title>0</text>", svg)
+        cy = self._cys(svg)
+        self.assertEqual(cy[0], h - 44 - 10)
+        self.assertTrue(all(c < h - 44 - 34 for c in cy[1:]))
+        groups[0]["points"][0]["rt"] = 0.1
+        self.assertNotIn("below the log scale", charts._scaling_svg(groups, "Nodes", (720, h)))
+
+
 if __name__ == "__main__":
     unittest.main()
