@@ -1055,8 +1055,8 @@ _PERF_CHARTS = [
      "Same as the runtime cactus but uses the reported Time-to-Solution rather than total runtime. Where a submission reported no Time-to-Solution, its total runtime stands in (faded markers with a dotted outline); total runtime is at least the Time-to-Solution, so these points can only be too slow. A reported TTS of 0 is shown on a separate 0 row below the log scale. Solid = exact, dashed = heuristic."),
     ("profile", "profile-body", "has_profile", "Solution quality (performance profile)",
      "Share of instances each group brings within a given optimality gap of the best-known objective. Higher is better; the value at “best” is the share solved exactly."),
-    ("scaling", "scaling-body", "has_scaling", "Runtime scaling with instance size",
-     "Fastest feasible runtime (log scale) per instance versus {size} — shows how each group scales. A runtime of 0 is shown on a separate 0 row below the log scale."),
+    ("scaling", "scaling-body", "has_scaling", "Time to solution (TTS) scaling with instance size",
+     "Fastest time to solution (TTS, log scale) to reach the best-known objective per instance versus {size} — shows how each group scales. Where a submission reported no Time-to-Solution, its total runtime stands in (faded markers with a dotted outline); it can only overstate the TTS. A time of 0 is shown on a separate 0 row below the log scale."),
 ]
 
 

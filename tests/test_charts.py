@@ -172,6 +172,22 @@ def _synthetic_problem():
     }
 
 
+def _tts_problem():
+    """One instance: a run with a reported TTS and a run without (proxy)."""
+    return {
+        "id": "97",
+        "minimize": True,
+        "columns": [{"key": "nodes", "label": "Nodes", "numeric": True}],
+        "instances": [{"name": "i1", "best_value": 10, "metrics": {"nodes": 4}}],
+        "instance_submissions": {
+            "i1": [
+                {"value": 10, "runtime_total": "9", "time_to_solution": "3", "n_feasible": "1", "category": "classical"},
+                {"value": 10, "runtime_total": "7", "n_feasible": "1", "category": "quantum_hw"},
+            ],
+        },
+    }
+
+
 class TestBuildPerfMode(unittest.TestCase):
     def test_paradigm_grouping_and_sorting(self):
         groups = charts._build_perf_mode(_synthetic_problem(), "paradigm")
@@ -195,15 +211,14 @@ class TestBuildPerfMode(unittest.TestCase):
         self.assertEqual([e["inst"] for e in by_key["classical"]["gaps"]], ["i1", "i2"])
         self.assertEqual([e["gap"] for e in by_key["quantum_hw"]["gaps"]], [20.0])
         self.assertEqual(by_key["quantum_hw"]["gaps"][0]["inst"], "i1")
-        # Scaling points carry (size, fastest feasible runtime, instance name).
+        # Scaling points: per instance, the group's fastest TTS to the best-known
+        # value, with total runtime as a marked proxy (no TTS reported here).
         self.assertEqual(
-            sorted((p["size"], p["rt"], p["inst"]) for p in by_key["classical"]["points"]),
-            [(4.0, 2.0, "i1"), (8.0, 5.0, "i2")],
+            sorted((p["size"], p["rt"], p["inst"], p["proxy"]) for p in by_key["classical"]["points"]),
+            [(4.0, 2.0, "i1", True), (8.0, 5.0, "i2", True)],
         )
-        self.assertEqual(
-            [(p["size"], p["rt"], p["inst"]) for p in by_key["quantum_hw"]["points"]],
-            [(4.0, 1.0, "i1")],
-        )
+        # quantum_hw never reached best-known -> no scaling point.
+        self.assertEqual(by_key["quantum_hw"]["points"], [])
 
     def test_submission_mode_groups_by_source(self):
         groups = charts._build_perf_mode(_synthetic_problem(), "submission")
@@ -257,6 +272,21 @@ class TestBuildProblemCharts(unittest.TestCase):
         self.assertIsNotNone(payload)
         self.assertFalse(payload["has_profile"])
         self.assertTrue(payload["has_cactus"])
+
+
+class ScalingTtsTests(unittest.TestCase):
+    def test_scaling_uses_tts_and_marks_runtime_proxy(self):
+        groups = charts._build_perf_mode(_tts_problem(), "paradigm")
+        pts = {g["key"]: g["points"] for g in groups}
+        self.assertEqual(pts["classical"], [{"size": 4.0, "rt": 3.0, "inst": "i1", "proxy": False}])
+        self.assertEqual(pts["quantum_hw"], [{"size": 4.0, "rt": 7.0, "inst": "i1", "proxy": True}])
+        svg = charts._scaling_svg(groups, "Nodes", (720, 300))
+        self.assertEqual(svg.count('data-proxy="runtime"'), 1)
+        self.assertIn("(total runtime; TTS not reported)", svg)
+        self.assertIn("time-to-solution (s, log)", svg)
+        legend = charts._legend_html(groups, "points")
+        self.assertIn("(1 · 1 total runtime)", legend)
+        self.assertIn("conv-leg-note", legend)
 
 
 class ZeroRowTests(unittest.TestCase):

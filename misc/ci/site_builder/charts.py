@@ -52,7 +52,7 @@ EMPTY_MSGS = {
     "cactus":  "No group reached the best-known objective with a recorded runtime in this view.",
     "tts":     "No group reached the best-known objective with a reported time in this view.",
     "profile": "No optimality-gap data in this view.",
-    "scaling": "No instance-size / runtime data in this view.",
+    "scaling": "No group reached the best-known objective with a reported time on a sized instance in this view.",
 }
 
 _SUB_RE = re.compile(r"^\d{6,8}_(.+)_([^_]+)$")
@@ -372,7 +372,6 @@ def _build_perf_mode(problem, mode):
         best_rt:  dict = {}  # group -> (fastest runtime, exact_flag) that reached best-known
         best_tts: dict = {}  # group -> (fastest TTS, exact_flag, proxy_flag) that reached best-known
         min_gap:  dict = {}  # group -> smallest optimality gap %
-        feas_rt:  dict = {}  # group -> fastest feasible runtime (scaling)
 
         for s in subs:
             k = group_key(s)
@@ -418,10 +417,6 @@ def _build_perf_mode(problem, mode):
                 if pr is None or gap < pr[0]:
                     min_gap[k] = (gap, inst_name)
 
-            if size is not None and rt is not None:
-                pr = feas_rt.get(k)
-                if pr is None or rt < pr[0]:
-                    feas_rt[k] = (rt, inst_name)
 
         for k, (rt, exact) in best_rt.items():
             G(k)["times"].append({"rt": rt, "exact": exact, "inst": inst_name})
@@ -429,8 +424,11 @@ def _build_perf_mode(problem, mode):
             G(k)["tts"].append({"rt": tts, "exact": exact, "proxy": proxy, "inst": inst_name})
         for k, (gap, iname) in min_gap.items():
             G(k)["gaps"].append({"gap": gap, "inst": iname})
-        for k, (rt, iname) in feas_rt.items():
-            G(k)["points"].append({"size": size, "rt": rt, "inst": iname})
+        # Scaling: the same per-group fastest TTS (total runtime as a marked
+        # proxy where no TTS was reported) against the instance size.
+        if size is not None:
+            for k, (tts, exact, proxy) in best_tts.items():
+                G(k)["points"].append({"size": size, "rt": tts, "inst": inst_name, "proxy": proxy})
 
     def finalize(key, name, color):
         g = groups[key]
@@ -844,17 +842,23 @@ def _scaling_svg(groups, size_label, dims) -> str:
     cy = _f1((m_t + (h - m_b)) / 2)
     y_title = (
         f'<text class="conv-axis-title" text-anchor="middle" transform="rotate(-90 14 {cy})" '
-        f'x="14" y="{cy}">runtime (s, log)</text>'
+        f'x="14" y="{cy}">time-to-solution (s, log)</text>'
     )
 
     parts = []
     for g in live:
+        # Proxy points (total runtime standing in for an unreported TTS): faded
+        # fill with a dotted outline, as on the TTS cactus.
         circles = "".join(
-            f'<circle cx="{_f1(x_px(pt["size"]))}" cy="{_f1(y_px(pt["rt"]))}" r="3" '
-            f'style="fill:{g["color"]};fill-opacity:0.78">'
-            f'<title>{_esc(g["name"])} · {_esc(pt.get("inst", ""))} · '
+            f'<circle cx="{_f1(x_px(pt["size"]))}" cy="{_f1(y_px(pt["rt"]))}" r="3"'
+            + (f' data-proxy="runtime" style="fill:{g["color"]};fill-opacity:.3;stroke:{g["color"]};'
+               f'stroke-width:1.2;stroke-dasharray:1.5 1.5">'
+               if pt.get("proxy") else
+               f' style="fill:{g["color"]};fill-opacity:0.78">')
+            + f'<title>{_esc(g["name"])} · {_esc(pt.get("inst", ""))} · '
             f'{_esc(size_label)} {_esc(_fmt_size(pt["size"]))} · '
-            f'{_esc(_fmt_time(pt["rt"]))} s</title></circle>'
+            f'{_esc(_fmt_time(pt["rt"]))} s'
+            f'{" (total runtime; TTS not reported)" if pt.get("proxy") else ""}</title></circle>'
             for pt in g["points"]
             if pt["size"] is not None and pt["size"] > 0
         )
@@ -864,9 +868,10 @@ def _scaling_svg(groups, size_label, dims) -> str:
     body = (grid + _axes(m_l, m_t, m_b, m_r, w, h) + zero + y_labels + x_labels
             + x_title + y_title + "".join(parts))
     label = (
-        f"Scaling plot: fastest feasible runtime in seconds on a log scale (vertical) "
-        f"versus {size_label} (horizontal), one series per method group."
-        + (" Runtimes of 0 are shown on a separate row below the log scale." if has_zero else "")
+        f"Scaling plot: fastest time-to-solution to reach the best-known objective "
+        f"(total runtime where no time-to-solution was reported) in seconds on a log "
+        f"scale (vertical) versus {size_label} (horizontal), one series per method group."
+        + (" Times of 0 are shown on a separate row below the log scale." if has_zero else "")
     )
     return _svg(w, h, body, aria_label=label)
 
@@ -905,13 +910,14 @@ def _legend_html(groups, field) -> str:
             else:
                 icon = f'<span class="conv-dot conv-dot-heur" style="border-color:{g["color"]}"></span>'
         else:
-            note = ""
+            n_proxy = sum(1 for e in items if isinstance(e, dict) and e.get("proxy"))
+            note = f" · {n_proxy} total runtime" if n_proxy else ""
             icon = f'<span class="conv-dot" style="background:{g["color"]}"></span>'
         parts.append(
             f'<span class="conv-leg" data-series="{_esc(g["key"])}" title="Click to solo / restore">'
             f'{icon}<span class="conv-leg-label">{_esc(g["name"])} ({n}{_esc(note)})</span></span>'
         )
-    if field == "tts" and any(e.get("proxy") for g in groups for e in g[field] if isinstance(e, dict)):
+    if field in ("tts", "points") and any(e.get("proxy") for g in groups for e in g[field] if isinstance(e, dict)):
         # Key for the stand-in markers (not a series: no data-series, not clickable).
         parts.append(
             '<span class="conv-leg-note" style="color:var(--muted);font-size:.85em" '
