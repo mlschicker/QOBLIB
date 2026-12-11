@@ -35,9 +35,8 @@ Two modes:
   The working tree is modified (and left modified) in this mode: use a scratch
   checkout.
 
-A submission folder that already exists at the merge base was merged earlier and
-is checked with ``--legacy`` (policy rules as warnings); new folders are checked
-strictly.
+Every submission folder is checked with the same rules, whether it is new or
+was merged earlier.
 
 Usage:
   qoblib-validate-pr --base BASE --head HEAD [--overlay] [--pr N] [--out DIR]
@@ -166,7 +165,6 @@ def fenced(text: str) -> str:
 class RootResult:
     root: str
     ok: bool
-    legacy: bool = False
     instances: int = 0
     passed: int = 0
     # (level, rule id) -> number of reports (instances, or the root) with that finding
@@ -188,22 +186,22 @@ def _printed(fn, *args, **kwargs) -> str:
     return buf.getvalue()
 
 
-def check_root(repo: Path, root: str, legacy: bool, no_check: bool) -> RootResult:
+def check_root(repo: Path, root: str, no_check: bool) -> RootResult:
     """Run check_submission on one submission folder of the working tree."""
     args = argparse.Namespace(
         instance_pattern=None, verbose=False, strict_problem_match=False,
-        generate_readme=False, no_check=no_check, legacy=legacy, quiet=False,
+        generate_readme=False, no_check=no_check, quiet=False,
     )
     path = (repo / root).resolve()
     try:
         reports = cs.validate_one_submission(path, args)
-        root_report = cs.check_root_policy(path, legacy)
+        root_report = cs.check_root_policy(path)
     except Exception:  # a crash of the checker must not look like a pass
-        return RootResult(root, ok=False, legacy=legacy,
+        return RootResult(root, ok=False,
                           output="The checker crashed:\n" + traceback.format_exc())
     if not reports:
         return RootResult(
-            root, ok=False, legacy=legacy,
+            root, ok=False,
             output="No instance directories found (an instance directory holds a "
                    "<instance>_summary.csv).\n",
         )
@@ -219,7 +217,6 @@ def check_root(repo: Path, root: str, legacy: bool, no_check: bool) -> RootResul
     return RootResult(
         root,
         ok=root_report.ok and all(r.ok for r in reports),
-        legacy=legacy,
         instances=len(reports),
         passed=sum(1 for r in reports if r.ok),
         digest=dict(digest),
@@ -255,10 +252,7 @@ def _digest_table(result: RootResult) -> list[str]:
                      "See the checker output below. |")
     order = {"error": 0, "warning": 1}
     for (level, rule), count in sorted(result.digest.items(), key=lambda kv: (order[kv[0][0]], kv[0][1])):
-        requirement = cs.POLICY_RULES[rule][1]
-        if level == "warning" and cs.POLICY_RULES[rule][0] == "error":
-            requirement += " _(not enforced: merged before this rule)_"
-        lines.append(f"| `{rule}` | {level} | {count} | {requirement} |")
+        lines.append(f"| `{rule}` | {level} | {count} | {cs.POLICY_RULES[rule][1]} |")
     return lines + [""]
 
 
@@ -268,11 +262,7 @@ def _root_block(result: RootResult, output: str) -> str:
     if result.note:
         lines += [result.note, ""]
     if result.instances:
-        summary = f"**{result.passed}/{result.instances}** instances passed."
-        if result.legacy:
-            summary += (" This folder already exists on the base branch, so the submission "
-                        "policy rules are reported as warnings.")
-        lines += [summary, ""]
+        lines += [f"**{result.passed}/{result.instances}** instances passed.", ""]
     lines += _digest_table(result)
     if output:
         lines += ["<details><summary>Checker output</summary>", "", "```",
@@ -398,9 +388,8 @@ def validate(
             continue
         if overlay:
             overlay_root(repo, head_sha, root)
-        legacy = exists_at(repo, merge_base, root)
-        print(f"::group::Validating {root}" + (" (legacy rules)" if legacy else ""), flush=True)
-        result = check_root(repo, root, legacy=legacy, no_check=no_check)
+        print(f"::group::Validating {root}", flush=True)
+        result = check_root(repo, root, no_check=no_check)
         print(result.output, end="")
         print("::endgroup::", flush=True)
         results.append(result)
@@ -417,7 +406,7 @@ def validate(
         "checker_sha": checker_sha,
         "overlay": overlay,
         "roots": [
-            {"root": r.root, "ok": r.ok, "legacy": r.legacy, "instances": r.instances,
+            {"root": r.root, "ok": r.ok, "instances": r.instances,
              "passed": r.passed, "warnings": r.warnings,
              "findings": {f"{level}:{rule}": n for (level, rule), n in sorted(r.digest.items())}}
             for r in results

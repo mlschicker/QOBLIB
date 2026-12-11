@@ -135,23 +135,21 @@ class ValidatePrTests(unittest.TestCase):
 
         self.assertTrue(outcome["failed"])
         root = self._roots(outcome)["20260115_New_Doe"]
-        self.assertFalse(root["legacy"])
         self.assertEqual(root["findings"], {"error:min-runs": 1})
         self.assertIn("Validation failed", outcome["verdict"])
         self.assertIn("| `min-runs` | error | 1 |", outcome["results_md"])
 
-    def test_folder_that_exists_on_the_base_is_checked_as_legacy(self) -> None:
-        # Touch the old submission (which violates today's rules) without fixing it.
+    def test_folder_that_exists_on_the_base_is_checked_as_strictly(self) -> None:
+        # Touch an old submission that breaks today's rules without fixing it.
         _write_submission(self.repo, "20250101_Old_Doe", runs=1, disclosure=False, total_runtime="11")
         head = self._commit("fix a runtime in an old submission")
 
         outcome = self._validate(head, overlay=True)
 
-        self.assertFalse(outcome["failed"])
+        self.assertTrue(outcome["failed"])
         root = self._roots(outcome)["20250101_Old_Doe"]
-        self.assertTrue(root["legacy"])
-        self.assertEqual(root["findings"], {"warning:ai-disclosure": 1, "warning:min-runs": 1})
-        self.assertIn("2 warning(s) for the reviewer", outcome["verdict"])
+        # Not on the AI-policy exemption list, so the disclosure is required as well.
+        self.assertEqual(root["findings"], {"error:ai-disclosure": 1, "error:min-runs": 1})
 
     def test_symlink_in_a_submission_is_rejected_and_not_checked_out(self) -> None:
         root = _write_submission(self.repo, "20260115_New_Doe")

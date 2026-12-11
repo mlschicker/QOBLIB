@@ -25,10 +25,8 @@ name: Validate Submission
 #   the base branch. Only the changed submission folders are copied in from the PR,
 #   as data. A PR therefore cannot validate itself with a modified checker, and
 #   files it changes outside its submission folders are listed in the comment for
-#   review instead of being used.
-#   Exception: on `pull_request`, a PR whose author has write access (OWNER, MEMBER
-#   or COLLABORATOR) is validated as its own merge commit, so that a maintainer PR
-#   that changes the checker together with submissions is checked with that checker.
+#   review instead of being used. This holds for every PR, including maintainers'
+#   own: a change to the checker has to be merged before submissions that rely on it.
 #
 # Policy (see misc/ci/CHECKER_CONTRACT.md): a solution file must always be VALID;
 # feasibility is enforced only when the submission declares it (# Feasible Runs),
@@ -76,16 +74,8 @@ jobs:
             const entries = [];
             if (context.eventName === 'pull_request') {
               const pr = context.payload.pull_request;
-              const trusted = ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(pr.author_association);
-              entries.push({
-                number: pr.number,
-                head_sha: pr.head.sha,
-                // Overlay: check out the base branch. Trusted author: the default
-                // ref of the event (the merge commit), diffed against base.sha.
-                overlay: !trusted,
-                checkout_ref: trusted ? '' : pr.base.ref,
-                diff_base: trusted ? pr.base.sha : 'HEAD',
-              });
+              // Check out the base branch; the PR's submission folders are laid over it.
+              entries.push({ number: pr.number, head_sha: pr.head.sha, checkout_ref: pr.base.ref });
             } else {
               const input = (process.env.PRS_INPUT || '').trim();
               let numbers;
@@ -109,8 +99,8 @@ jobs:
                   core.warning(`PR #${number} is ${pr.state}; skipped.`);
                   continue;
                 }
-                // Manual runs always use the overlay, on the ref the workflow was started from.
-                entries.push({ number, head_sha: pr.head.sha, overlay: true, checkout_ref: '', diff_base: 'HEAD' });
+                // Manual runs use the checker of the ref the workflow was started from.
+                entries.push({ number, head_sha: pr.head.sha, checkout_ref: '' });
               }
             }
             if (!entries.length) {
@@ -133,14 +123,12 @@ jobs:
     env:
       PR_NUMBER: ${{ matrix.number }}
       HEAD_SHA: ${{ matrix.head_sha }}
-      DIFF_BASE: ${{ matrix.diff_base }}
-      OVERLAY: ${{ matrix.overlay }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          # Empty ref = the default of the event: the PR merge commit on
-          # pull_request, the selected branch on workflow_dispatch.
+          # The base branch on pull_request; empty = the branch selected for a
+          # manual run.
           ref: ${{ matrix.checkout_ref }}
           fetch-depth: 0
           # The job reads untrusted submission files, so the token is not left in
@@ -187,19 +175,11 @@ jobs:
         run: |
           set -uo pipefail
           OUTDIR="$GITHUB_WORKSPACE/_validation"
-          # The checker contract is linked at the commit whose checker ran: the
-          # base branch with the overlay, otherwise the PR head.
-          if [ "$OVERLAY" = "true" ]; then
-            CHECKER_SHA="$(git rev-parse HEAD)"
-          else
-            CHECKER_SHA="$HEAD_SHA"
-          fi
+          # The checker contract is linked at the commit whose checker ran.
+          CHECKER_SHA="$(git rev-parse HEAD)"
           DOC_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${CHECKER_SHA}/misc/ci/CHECKER_CONTRACT.md"
 
-          ARGS=(--base "$DIFF_BASE" --head "$HEAD_SHA" --pr "$PR_NUMBER" --out "$OUTDIR" --doc-url "$DOC_URL")
-          if [ "$OVERLAY" = "true" ]; then
-            ARGS+=(--overlay)
-          fi
+          ARGS=(--base HEAD --head "$HEAD_SHA" --pr "$PR_NUMBER" --out "$OUTDIR" --doc-url "$DOC_URL" --overlay)
 
           uv run --project misc qoblib-validate-pr "${ARGS[@]}"
           RC=$?

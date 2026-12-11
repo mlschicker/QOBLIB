@@ -57,14 +57,15 @@ comment (digest table of the findings first, full checker output folded below).
 and only the changed submission folders are copied in from the pull request. The
 checker, the Rust solution checkers and the instances come from the base branch;
 files the PR changes elsewhere are listed in the comment and otherwise ignored.
-Symbolic links and unusual folder names are rejected. Without `--overlay` the
-tree is used as it is (your local branch, or a maintainer's PR that changes the
-checker together with submissions).
+Symbolic links and unusual folder names are rejected. CI always uses the
+overlay, for every pull request including maintainers' own, so a change to the
+checker has to be merged before submissions that rely on it. Without
+`--overlay` the tree is used as it is; that is only for checking your own
+branch locally (`local-ci.sh validate`).
 
 | Trigger | Mode | Result goes to |
 | --- | --- | --- |
-| `pull_request`, author without write access | overlay on the base branch | sticky comment via `validate-submission-comment.yml` |
-| `pull_request`, author is OWNER / MEMBER / COLLABORATOR | in place (merge commit) | sticky comment via `validate-submission-comment.yml` |
+| `pull_request` | overlay on the base branch | sticky comment via `validate-submission-comment.yml` |
 | `workflow_dispatch` (maintainer) | overlay on the selected branch | sticky comment and the commit status "Validate Submission (maintainer run)" |
 
 **Validating by hand.** In the Actions tab choose *Validate Submission* → *Run
