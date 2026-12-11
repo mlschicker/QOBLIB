@@ -7,7 +7,7 @@ This directory contains the submission for the problem **labs009**.
 | Problem | labs009 |
 | Submitter | Maximilian Schicker |
 | Affiliation | Zuse Institute Berlin |
-| Date | 21. Feb. 2025 |
+| Date | 2025-02-21 |
 | ====== |  |
 | Reference | See Models Directory (UQO) using abs2 |
 | Best Objective Value | 12 |

@@ -7,7 +7,7 @@ This directory contains the submission for the problem **po_a050_t15_s02_b020_l5
 | Problem | po_a050_t15_s02_b020_l5e-5 |
 | Submitter | Maximilian Schicker |
 | Affiliation | Zuse Institute Berlin |
-| Date | 22. Dec. 2024 |
+| Date | 2024-12-22 |
 | ====== |  |
 | Reference | See Models Directory using abs2 |
 | Best Objective Value | 692197 |

@@ -7,7 +7,7 @@ This directory contains the submission for the problem **B13_13_9**.
 | Problem | B13_13_9 |
 | Submitter | V. Valls |
 | Affiliation | IBM Research Europe — Dublin |
-| Date | 09/03/2025 |
+| Date | 2025-03-09 |
 | ====== |  |
 | Reference | 10.1109/TNET.2021.3088327 https://github.com/vvalls/BirkhoffDecomposition.jl |
 | Best Objective Value | 50 |

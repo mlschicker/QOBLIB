@@ -7,7 +7,7 @@ This directory contains the submission for the problem **ms_11_050_000**.
 | Problem | ms_11_050_000 |
 | Submitter | Alfred Wassermann |
 | Affiliation | University of Bayreuth |
-| Date | 15.07.25 |
+| Date | 2025-07-15 |
 | ====== |  |
 | Reference | A. Wassermann, Search for combinatorial objects using lattice algorithms - revisited. In Paola Flocchini and Lucia Moura, editors, Combinatorial Algorithms, 2021. https://doi.org/10.1007/978-3-030-79987-8 |
 | Best Objective Value | N/A |

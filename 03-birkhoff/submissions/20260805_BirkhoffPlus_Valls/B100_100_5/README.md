@@ -7,7 +7,7 @@ This directory contains the submission for the problem **B100_100_5**.
 | Problem | B100_100_5 |
 | Submitter | Víctor Valls |
 | Affiliation | IBM Research Europe — Dublin |
-| Date | August 5th, 2026 |
+| Date | 2026-08-05 |
 | ====== |  |
 | Reference | 10.1109/TNET.2021.3088327 |
 | Best Objective Value | 492 |

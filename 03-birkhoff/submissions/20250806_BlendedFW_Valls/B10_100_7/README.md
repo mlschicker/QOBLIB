@@ -7,7 +7,7 @@ This directory contains the submission for the problem **B10_100_7**.
 | Problem | B10_100_7 |
 | Submitter | V. Valls |
 | Affiliation | IBM Research Europe — Dublin |
-| Date | 09/03/2025 |
+| Date | 2025-03-09 |
 | ====== |  |
 | Reference | 10.1287/ijoc.2022.1191  https://github.com/ZIB-IOL/FrankWolfe.jl/blob/master/examples/birkhoff_polytope.jl |
 | Best Objective Value | 83 |

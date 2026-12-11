@@ -7,7 +7,7 @@ This directory contains the submission for the problem **B7_49_7**.
 | Problem | B7_49_7 |
 | Submitter | V. Valls |
 | Affiliation | IBM Research Europe — Dublin |
-| Date | 09/03/2025 |
+| Date | 2025-03-09 |
 | ====== |  |
 | Reference | https://github.com/victor-ibm/birkhoff-cplex-benchmarking |
 | Best Objective Value | 7 |

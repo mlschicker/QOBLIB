@@ -7,7 +7,7 @@ This directory contains the submission for the problem **B3_3_9**.
 | Problem | B3_3_9 |
 | Submitter | Víctor Valls |
 | Affiliation | IBM Research Europe — Dublin |
-| Date | August 5th, 2026 |
+| Date | 2026-08-05 |
 | ====== |  |
 | Reference | 10.1109/TNET.2021.3088327 |
 | Best Objective Value | 2 |
