@@ -495,9 +495,18 @@ function buildConvergenceChart(series, opts) {
     let xMax = Math.max(...xsAll);
     if (xMin === xMax) { xMin -= 86400000; xMax += 86400000; }
 
-    const useLog = Boolean(opts.yLog) && ysAll.every((y) => y > 0);
-    let yMin = Math.min(...ysAll);
-    let yMax = Math.max(...ysAll);
+    // opts.zeroRow: on a log axis, values of exactly 0 (e.g. a reported TTS of 0)
+    // go on a separate "0" row below the axis, behind a dashed break, instead
+    // of being dropped or moved up to the smallest positive value.
+    const hasZero = Boolean(opts.yLog) && Boolean(opts.zeroRow) &&
+        ysAll.some((y) => y === 0) && ysAll.every((y) => y >= 0);
+    const useLog = Boolean(opts.yLog) && (hasZero || ysAll.every((y) => y > 0));
+    const ysScale = hasZero ? ysAll.filter((y) => y > 0) : ysAll;
+    if (!ysScale.length) ysScale.push(1);  // only zeros: any decade will do
+    const ZR = hasZero ? 34 : 0;  // px reserved at the bottom for the zero row
+    const zeroY = H - m.b - 10;
+    let yMin = Math.min(...ysScale);
+    let yMax = Math.max(...ysScale);
     let lo = 0;
     let hi = 1;
     let yAxis = null;
@@ -521,15 +530,16 @@ function buildConvergenceChart(series, opts) {
     const xPx = (x) => m.l + (W - m.l - m.r) * ((x - xLoP) / ((xHiP - xLoP) || 1));
     const yPx = (y) => {
         if (useLog) {
+            if (hasZero && y === 0) return zeroY;
             const v = Math.log10(y);
-            return H - m.b - (H - m.t - m.b) * ((v - lo) / ((hi - lo) || 1));
+            return H - m.b - ZR - (H - m.t - m.b - ZR) * ((v - lo) / ((hi - lo) || 1));
         }
         return H - m.b - (H - m.t - m.b) * ((y - yMin) / ((yMax - yMin) || 1));
     };
 
     // Y-ticks: labeled decades (+ faint 2×/5× minor guides) on a log axis; nice
     // 1/2/5×10ⁿ linear steps otherwise, integer-forced when the data is whole.
-    const yIsInteger = ysAll.every((y) => Number.isInteger(y));
+    const yIsInteger = ysScale.every((y) => Number.isInteger(y));
     let yticks;
     let yMinorTicks = [];
     if (useLog) {
@@ -555,9 +565,24 @@ function buildConvergenceChart(series, opts) {
     const grid = gridMinor + yticks
         .map((t) => `<line class="conv-grid" x1="${m.l}" y1="${t.py.toFixed(1)}" x2="${W - m.r}" y2="${t.py.toFixed(1)}" />`)
         .join("");
-    const yLabels = yticks
+    let yLabels = yticks
         .map((t) => `<text class="conv-tick" text-anchor="end" x="${m.l - 8}" y="${(t.py + 3).toFixed(1)}">${qEsc(fmtTick(t.y))}</text>`)
         .join("");
+    let zeroRow = "";
+    if (hasZero) {
+        // A shaded band for the zero row, a gap in the y axis with a "//" break
+        // mark, and a dashed separator: the row is not part of the log scale.
+        const brk = H - m.b - ZR + 6;
+        const f = (v) => v.toFixed(1);
+        zeroRow =
+            `<rect x="${m.l}" y="${f(brk + 3)}" width="${W - m.r - m.l}" height="${f(H - m.b - brk - 3)}" style="fill:var(--muted);fill-opacity:.08" />` +
+            `<line class="conv-grid-minor" x1="${m.l}" y1="${f(brk)}" x2="${W - m.r}" y2="${f(brk)}" stroke-dasharray="4 4" />` +
+            `<line class="conv-grid" x1="${m.l}" y1="${zeroY}" x2="${W - m.r}" y2="${zeroY}" />` +
+            `<rect x="${m.l - 6}" y="${f(brk - 3)}" width="12" height="6" style="fill:var(--surface, var(--bg, #fff))" />` +
+            `<line class="conv-axis-line" x1="${m.l - 5}" y1="${f(brk + 1)}" x2="${m.l + 1}" y2="${f(brk - 5)}" />` +
+            `<line class="conv-axis-line" x1="${m.l - 1}" y1="${f(brk + 5)}" x2="${m.l + 5}" y2="${f(brk - 1)}" />`;
+        yLabels += `<text class="conv-tick" text-anchor="end" x="${m.l - 8}" y="${zeroY + 3}"><title>Reported as 0: shown on its own row, below the log scale</title>0</text>`;
+    }
     const xLabels = xticks
         .map((t) => `<text class="conv-tick" text-anchor="middle" x="${t.px.toFixed(1)}" y="${H - m.b + 16}">${qEsc(fmtDate(t.x))}</text>`)
         .join("");
@@ -601,7 +626,7 @@ function buildConvergenceChart(series, opts) {
         })
         .join("");
 
-    return `<svg class="conv-svg" viewBox="0 0 ${W} ${H}" role="img" preserveAspectRatio="xMidYMid meet">${grid}${axes}${yLabels}${xLabels}${drawn}</svg>`;
+    return `<svg class="conv-svg" viewBox="0 0 ${W} ${H}" role="img" preserveAspectRatio="xMidYMid meet">${grid}${axes}${zeroRow}${yLabels}${xLabels}${drawn}</svg>`;
 }
 
 // Efficient-frontier chart for a portfolio λ sweep: objective (y) across the
@@ -735,19 +760,19 @@ function renderSubmissionPlots(p, inst, submissions) {
     if (optimal != null) {
         const eps = 1e-6 * Math.max(1, Math.abs(Number(optimal)));
         const atOpt = parsed.filter((d) => Number.isFinite(d.v) && Math.abs(d.v - Number(optimal)) <= eps && Number.isFinite(d.t));
-        const timePlot = (items, title, desc) => {
+        const timePlot = (items, title, desc, zeroRow) => {
             if (items.length < 2) return "";
             const series = makeSeries(items, true, (d) => d.y);
-            const svg = buildConvergenceChart(series, { yLog: true });
+            const svg = buildConvergenceChart(series, { yLog: true, zeroRow });
             return svg ? convChartCard(title, desc, series, svg) : "";
         };
         // TTS, with total runtime standing in where no TTS was reported (marked
-        // as a proxy). A reported TTS of 0 cannot sit on the log axis and is left out.
+        // as a proxy). A reported TTS of 0 goes on the chart's separate zero row.
         const ttsItems = atOpt
             .map((d) => (Number.isFinite(d.tts)
                 ? { ...d, y: d.tts }
                 : { ...d, y: d.rt, proxy: true }))
-            .filter((d) => Number.isFinite(d.y) && d.y > 0);
+            .filter((d) => Number.isFinite(d.y) && (d.y > 0 || (d.y === 0 && !d.proxy)));
         const rtItems = atOpt
             .filter((d) => Number.isFinite(d.rt) && d.rt > 0)
             .map((d) => ({ ...d, y: d.rt }));
@@ -757,7 +782,9 @@ function renderSubmissionPlots(p, inst, submissions) {
                 "Fastest time to solution (TTS) to reach the optimum over submission time",
                 "Best (lowest) reported TTS so far per approach, among submissions that reached the optimum. " +
                     "TTS: the time a run needs to reach the value, as reported (mean over runs); not total runtime. " +
-                    "Where no TTS was reported, total runtime stands in (faded, dotted marker); it can only overstate the TTS.",
+                    "Where no TTS was reported, total runtime stands in (faded, dotted marker); it can only overstate the TTS. " +
+                    "A reported TTS of 0 is shown on a separate 0 row below the log scale.",
+                true,
             ) +
             timePlot(
                 rtItems,
