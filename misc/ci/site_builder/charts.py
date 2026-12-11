@@ -50,7 +50,7 @@ DIMS = {"wide": (720, 300), "narrow": (430, 340)}
 
 EMPTY_MSGS = {
     "cactus":  "No group reached the best-known objective with a recorded runtime in this view.",
-    "tts":     "No group reported a Time-to-Solution with a recorded best-known objective in this view.",
+    "tts":     "No group reached the best-known objective with a reported time in this view.",
     "profile": "No optimality-gap data in this view.",
     "scaling": "No instance-size / runtime data in this view.",
 }
@@ -368,7 +368,7 @@ def _build_perf_mode(problem, mode):
         size = size_get(inst)
 
         best_rt:  dict = {}  # group -> (fastest runtime, exact_flag) that reached best-known
-        best_tts: dict = {}  # group -> (fastest TTS, exact_flag) that reached best-known
+        best_tts: dict = {}  # group -> (fastest TTS, exact_flag, proxy_flag) that reached best-known
         min_gap:  dict = {}  # group -> smallest optimality gap %
         feas_rt:  dict = {}  # group -> fastest feasible runtime (scaling)
 
@@ -394,11 +394,21 @@ def _build_perf_mode(problem, mode):
 
             # TTS: accept when the submission reached the best-known value and
             # reported a finite, non-negative TTS. tts == 0 is valid (solved
-            # instantly / at first evaluation).
-            if reached and tts is not None and tts >= 0:
+            # instantly / at first evaluation). Many older submissions report no
+            # TTS; their total runtime stands in (proxy=True, drawn faded with a
+            # dotted outline). Runtime is an upper bound on TTS, so a proxy never
+            # makes a submission look faster than it was. On a tie the reported
+            # TTS wins over a proxy.
+            if reached:
+                if tts is not None and tts >= 0:
+                    cand = (tts, exact, False)
+                elif rt is not None and rt >= 0:
+                    cand = (rt, exact, True)
+                else:
+                    cand = None
                 pr = best_tts.get(k)
-                if pr is None or tts < pr[0]:
-                    best_tts[k] = (tts, exact)
+                if cand and (pr is None or (cand[0], cand[2]) < (pr[0], pr[2])):
+                    best_tts[k] = cand
 
             if (not feas) and val is not None and ref is not None:
                 gap = max(0, ((val - ref) if minimize else (ref - val)) / max(1, abs(ref)) * 100)
@@ -413,8 +423,8 @@ def _build_perf_mode(problem, mode):
 
         for k, (rt, exact) in best_rt.items():
             G(k)["times"].append({"rt": rt, "exact": exact, "inst": inst_name})
-        for k, (tts, exact) in best_tts.items():
-            G(k)["tts"].append({"rt": tts, "exact": exact, "inst": inst_name})
+        for k, (tts, exact, proxy) in best_tts.items():
+            G(k)["tts"].append({"rt": tts, "exact": exact, "proxy": proxy, "inst": inst_name})
         for k, (gap, iname) in min_gap.items():
             G(k)["gaps"].append({"gap": gap, "inst": iname})
         for k, (rt, iname) in feas_rt.items():
@@ -496,7 +506,9 @@ def _cactus_body(series, field, dims, y_title_txt) -> str:
 
     *field* is ``"times"`` or ``"tts"``; each entry is ``{"rt": float, "exact": bool}``.
     Exact submissions (proven optimal) are drawn with a solid line + filled circle;
-    heuristics with a dashed line + open diamond marker.
+    heuristics with a dashed line + open diamond marker. A TTS entry with
+    ``proxy`` set is a total runtime standing in for an unreported TTS: its
+    marker is faded with a dotted outline and its tooltip says so.
     """
     w, h = dims
     live = [s for s in series if s[field]]
@@ -568,7 +580,8 @@ def _cactus_body(series, field, dims, y_title_txt) -> str:
     parts = []
     for s in live:
         entries = s[field]
-        pts = [(x_px(i + 1), y_px(e["rt"]), i + 1, e["rt"], e["exact"], e.get("inst", ""))
+        pts = [(x_px(i + 1), y_px(e["rt"]), i + 1, e["rt"], e["exact"], e.get("inst", ""),
+                e.get("proxy", False))
                for i, e in enumerate(entries)]
 
         # Line: solid for all-exact series, dashed when any entry is heuristic.
@@ -585,25 +598,32 @@ def _cactus_body(series, field, dims, y_title_txt) -> str:
 
         # Markers: filled circle = exact; open diamond = heuristic.
         dot_parts = []
-        for (px, py, cc, tt, exact, inst) in pts:
+        for (px, py, cc, tt, exact, inst, proxy) in pts:
+            what = " (total runtime; TTS not reported)" if proxy else ""
             tip = (f'{_esc(s["name"])} · {"exact" if exact else "heuristic"} '
-                   f'· {_esc(inst)} · {_esc(_fmt_time(tt))} s')
+                   f'· {_esc(inst)} · {_esc(_fmt_time(tt))} s{what}')
+            # Proxy markers: faded fill and a dotted outline.
+            proxy_style = ";fill-opacity:.3;stroke-dasharray:1.5 1.5" if proxy else ""
+            proxy_attr = ' data-proxy="runtime"' if proxy else ""
             if exact:
+                stroke = f';stroke:{s["color"]};stroke-width:1.2' if proxy else ""
                 dot_parts.append(
-                    f'<circle cx="{_f1(px)}" cy="{_f1(py)}" r="3.2" '
-                    f'style="fill:{s["color"]}">'
+                    f'<circle cx="{_f1(px)}" cy="{_f1(py)}" r="3.2"{proxy_attr} '
+                    f'style="fill:{s["color"]}{stroke}{proxy_style}">'
                     f'<title>{tip}</title></circle>'
                 )
             else:
+                fade = ";stroke-opacity:.55;stroke-dasharray:1.5 1.5" if proxy else ""
                 dot_parts.append(
-                    f'{_diamond(px, py, 4.5)} '
-                    f'style="fill:none;stroke:{s["color"]};stroke-width:1.5">'
+                    f'{_diamond(px, py, 4.5)}{proxy_attr} '
+                    f'style="fill:none;stroke:{s["color"]};stroke-width:1.5{fade}">'
                     f'<title>{tip}</title></polygon>'
                 )
         parts.append(f'<g data-series="{_esc(s["key"])}">{line}{"".join(dot_parts)}</g>')
 
     body = grid + _axes(m_l, m_t, m_b, m_r, w, h) + y_labels + x_labels + x_title_el + y_title_el + "".join(parts)
-    metric = "time-to-solution" if field == "tts" else "total runtime"
+    metric = ("time-to-solution (total runtime where no time-to-solution was reported)"
+              if field == "tts" else "total runtime")
     label = (
         f"Cactus plot: cumulative number of instances solved (horizontal) versus "
         f"{metric} in seconds on a log scale (vertical), one line per method group; "
@@ -829,6 +849,9 @@ def _legend_html(groups, field) -> str:
                 note = " · heuristic"
             else:
                 note = f" · {n_exact} exact, {n - n_exact} heuristic"
+            n_proxy = sum(1 for e in items if e.get("proxy"))
+            if n_proxy:
+                note += f" · {n_proxy} total runtime"
             # Solid circle icon for all-exact; open diamond icon for any heuristic.
             if n_exact == n:
                 icon = f'<span class="conv-dot" style="background:{g["color"]}"></span>'
@@ -840,6 +863,17 @@ def _legend_html(groups, field) -> str:
         parts.append(
             f'<span class="conv-leg" data-series="{_esc(g["key"])}" title="Click to solo / restore">'
             f'{icon}<span class="conv-leg-label">{_esc(g["name"])} ({n}{_esc(note)})</span></span>'
+        )
+    if field == "tts" and any(e.get("proxy") for g in groups for e in g[field] if isinstance(e, dict)):
+        # Key for the stand-in markers (not a series: no data-series, not clickable).
+        parts.append(
+            '<span class="conv-leg-note" style="color:var(--muted);font-size:.85em" '
+            'title="These submissions reported no Time to Solution; their total runtime is plotted instead. '
+            'Total runtime is at least the Time to Solution, so these points can only be too slow.">'
+            '<svg width="12" height="12" aria-hidden="true" style="vertical-align:-1px">'
+            '<circle cx="6" cy="6" r="4" style="fill:var(--muted);fill-opacity:.3;stroke:var(--muted);'
+            'stroke-width:1.2;stroke-dasharray:1.5 1.5"/></svg> '
+            'faded, dotted marker = total runtime (no TTS reported)</span>'
         )
     return "".join(parts)
 
