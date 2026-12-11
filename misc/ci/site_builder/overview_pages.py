@@ -40,7 +40,6 @@ from .charts import (
     _best_value,
     _cnum,
     _esc,
-    _is_feasibility_problem,
     _is_feasible,
     _submission_method,
 )
@@ -537,7 +536,7 @@ def _instance_row(inst, problem_id, problem_name, columns) -> str:
     # A collapsed portfolio base has no single objective (its λ are different,
     # non-comparable objectives) — show the sweep size instead of a value.
     if best_str == "-" and inst.get("lambda_count"):
-        best_cell = f'<span class="muted">{_esc(inst["lambda_count"])} λ</span>'
+        best_cell = f'<span style="color:var(--muted)">{_esc(inst["lambda_count"])} λ</span>'
 
     src = inst.get("best_source_url")
     src_cell = (
@@ -681,60 +680,117 @@ def _render_submissions(html_text: str, submission_groups, problems) -> str:
 
 
 # --------------------------------------------------------------------------- #
-# Leaderboard — Overall view only (default). Ports lbChampion / lbMakeRecord.
+# Leaderboard — Overall view only (default). Mirrors lbAttributionRecord and
+# lbAttributionRowHtml in leaderboard.js. The rows come from the records table
+# (inst["record"], see problem._record_attribution), not from claimed values.
 # --------------------------------------------------------------------------- #
-def _lb_champion(raw_subs, minimize, feas):
-    """Best feasible submission for one instance (any paradigm). Returns the
-    ``(sub, value, no_value)`` triple or None. Mirrors lbChampion in leaderboard.js."""
-    cands = []
-    for s in raw_subs:
-        if not _is_feasible(s):
-            continue
-        raw = _cnum(s.get("value"))
-        no_value = raw is None
-        v = 0.0 if (no_value and feas) else raw
-        if v is None:
-            continue
-        t = re.sub(r"\D", "", str(s.get("date") or "")) or "0"
-        rt = _cnum(s.get("runtime_total"))
-        cands.append((s, v, no_value, int(t), rt if rt is not None else float("inf")))
-    if not cands:
+LB_LEGEND = (
+    "Records are grouped by problem — expand a section for its table. One record per "
+    "instance, from the best-known records. First found: the first submission "
+    "that reached the best value with a solution file. Faster: the latest "
+    "submission that reached it with a lower reported time to solution than every "
+    "earlier one. Proved by: the first submission whose optimality bound "
+    "proves the value optimal; \u201cbound\u201d marks a proof by a reported bound "
+    "alone. Bound: the tightest reported bound of an unproven instance. "
+    "Times and bounds are reported by the submitters and are not checked. "
+    "\u201cSubs\u201d counts the feasible submissions for that instance."
+)
+
+
+def _feasible_count(raw_subs) -> int:
+    """Feasible submissions of one instance (the "Subs" column)."""
+    return sum(1 for s in raw_subs if _is_feasible(s))
+
+
+def _fmt_sec(v) -> str:
+    """Port of ``fmtSec`` in instance.js (lbFmtSec in leaderboard.js)."""
+    v = _cnum(v)
+    if v is None:
+        return "-"
+    a = abs(v)
+    if a != 0 and (a >= 1e5 or a < 1e-3):
+        mant, _, exp = f"{v:.1e}".partition("e")
+        return f"{mant}e{'-' if exp.startswith('-') else '+'}{int(exp[1:])} s"
+    dp = 3 if a < 0.01 else 2 if a < 10 else 1 if a < 1000 else 0
+    s = f"{v:,.{dp}f}"
+    if "." in s:
+        s = s.rstrip("0").rstrip(".")
+    return f"{s} s"
+
+
+def _lb_credit_html(pid, credit) -> str:
+    """One credited source: a link to the submission, or "reference"."""
+    if not credit:
+        return "—"
+    if credit.get("dir") == "reference":
+        return '<span style="color:var(--muted)" title="Curated reference solution">reference</span>'
+    name = credit.get("submitter") or credit["dir"]
+    return (f'<a class="rlink" href="submission.html?problem={_esc(pid)}&amp;id={_esc(credit["dir"])}" '
+            f'title="{_esc(credit["dir"])}">{_esc(name)}</a>')
+
+
+def _lb_attribution_record(pid, inst, raw_subs):
+    """One leaderboard record from an instance's attribution, or None when no
+    submission is involved (a reference-only instance)."""
+    rec = inst.get("record") or {}
+    found = rec.get("found_by")
+    if not found:
         return None
-    cands.sort(key=lambda c: (c[1] if minimize else -c[1], c[3], c[4]))
-    s, v, no_value, _, _ = cands[0]
-    return s, v, no_value
-
-
-def _feasible_count(raw_subs, feas) -> int:
-    # Counts submissions that *qualify* for the leaderboard (feasible), matching
-    # the champion pool in _lb_champion and the "Subs" column in leaderboard.js.
-    n = 0
-    for s in raw_subs:
-        if not _is_feasible(s):
-            continue
-        raw = _cnum(s.get("value"))
-        v = 0.0 if (raw is None and feas) else raw
-        if v is not None:
-            n += 1
-    return n
+    n_subs = _feasible_count(raw_subs)
+    credits = [found, *(rec.get("faster") or []), rec.get("proved_by"), rec.get("bound_by")]
+    if not n_subs and not any(c and c.get("dir") != "reference" for c in credits):
+        return None
+    faster = rec.get("faster") or []
+    return {
+        "problem_id": pid,
+        "instance": inst["name"],
+        "status": inst.get("status"),
+        "value": _cnum(_best_value(inst)),
+        "found": found,
+        "category": found.get("category"),
+        "faster": faster[-1] if faster else None,
+        "n_faster": len(faster),
+        "proved": rec.get("proved_by"),
+        "proof": rec.get("proof") or "",
+        "bound": None if rec.get("proved_by") else rec.get("bound"),
+        "bound_by": rec.get("bound_by"),
+        "n_subs": n_subs,
+    }
 
 
 def _lb_record_row(r) -> str:
-    """One leaderboard <tr>. The Problem column is dropped here (the enclosing
-    <details> section already names the problem) — mirrors lbRecordRow in
-    leaderboard.js."""
-    obj = ('<span title="A feasible solution was found; this problem reports no objective value">feasible</span>'
-           if r["no_value"] else _fmt_num(r["value"]))
-    star = ' <span title="Reaches the best-known objective" style="color:var(--star)">★</span>' if r["reached_best"] else ""
+    """One leaderboard <tr> (mirrors lbAttributionRowHtml in leaderboard.js)."""
+    pid = r["problem_id"]
+    found = r["found"]
+    found_date = found.get("date") or ""
+    cat = _cat_badge(r["category"]) if r["category"] else "—"
+    if r["faster"]:
+        tts = r["faster"].get("time_to_solution")
+        more = f' <span style="color:var(--muted)">+{r["n_faster"] - 1}</span>' if r["n_faster"] > 1 else ""
+        faster = f'{_lb_credit_html(pid, r["faster"])} <span class="mono">{_fmt_sec(tts)}</span>{more}'
+    else:
+        faster = "—"
+    proved = _lb_credit_html(pid, r["proved"]) if r["proved"] else "—"
+    if r["proof"] == "bound":
+        proved += (' <span class="badge b-tag" title="Proven by a reported optimality bound alone; '
+                   'bounds are not checked">bound</span>')
+    if r["bound"] is not None:
+        by = r["bound_by"] or {}
+        who = by.get("submitter") or by.get("dir") or ""
+        bound = f'<span title="Reported by {_esc(who)}; not checked">{_fmt_num(r["bound"])}</span>'
+    else:
+        bound = "—"
     return f"""
-                <tr data-export-key="{_esc(str(r['problem_id']) + '::' + r['instance'])}">
-                    <td class="mono"><a class="rlink mono" href="instance.html?problem={_esc(r['problem_id'])}&amp;name={_esc(r['instance'])}">{_esc(r['instance'])}</a></td>
-                    <td class="num">{obj}{star}</td>
+                <tr data-export-key="{_esc(str(pid) + '::' + r['instance'])}">
+                    <td class="mono"><a class="rlink mono" href="instance.html?problem={_esc(pid)}&amp;name={_esc(r['instance'])}">{_esc(r['instance'])}</a></td>
+                    <td class="num">{_fmt_num(r['value']) if r['value'] is not None else 'feasible'}</td>
                     <td>{_status_pill(r['status'])}</td>
-                    <td>{_fmt_text(r['holder'])}</td>
-                    <td>{_cat_badge(r['category'])}</td>
-                    <td class="mono">{_esc(r['date'] or '-')}</td>
-                    <td class="num">{_fmt_maybe_num(r['runtime'])}</td>
+                    <td>{_lb_credit_html(pid, found)}</td>
+                    <td>{cat}</td>
+                    <td class="mono">{_esc(found_date or '-')}</td>
+                    <td>{faster}</td>
+                    <td>{proved}</td>
+                    <td class="num">{bound}</td>
                     <td class="num">{r['n_subs']}</td>
                 </tr>"""
 
@@ -743,19 +799,19 @@ def _lb_problem_section(pid, pname, records, open_section: bool) -> str:
     """A collapsible <details> section for one problem's leaderboard records.
 
     The summary carries the problem number + name, its record count and how many
-    of those records reach the best-known objective. Rendering every record here
-    (each problem's set is naturally bounded) is what lets the no-JS page show the
-    whole leaderboard without the old cross-problem "Show more" pagination."""
+    of those records are proven optimal. Rendering every record here (each
+    problem's set is naturally bounded) is what lets the no-JS page show the
+    whole leaderboard without pagination."""
     n = len(records)
-    n_best = sum(1 for r in records if r["reached_best"])
-    best_chip = (f'<span class="lb-sec-best" title="Records reaching the best-known objective">'
-                 f'★ {n_best:,}</span>') if n_best else ""
+    n_proven = sum(1 for r in records if r["proved"])
+    proven_chip = (f'<span class="lb-sec-best" title="Records proven optimal">'
+                   f'✓ {n_proven:,}</span>') if n_proven else ""
     rows = "".join(_lb_record_row(r) for r in records)
     return f"""<details class="lb-prob-section"{' open' if open_section else ''} data-problem="{_esc(pid)}">
         <summary>
             <a class="badge b-type" href="problem/{_esc(pid)}/" onclick="event.stopPropagation()">{_esc(_pad(pid))}</a>
             <span class="lb-sec-name">{_esc(pname)}</span>
-            <span class="lb-sec-counts"><span class="lb-sec-recs">{n:,} record{'' if n == 1 else 's'}</span>{best_chip}</span>
+            <span class="lb-sec-counts"><span class="lb-sec-recs">{n:,} record{'' if n == 1 else 's'}</span>{proven_chip}</span>
         </summary>
         <div class="tw"><table>
         <thead>
@@ -763,10 +819,12 @@ def _lb_problem_section(pid, pname, records, open_section: bool) -> str:
                 <th>Instance</th>
                 <th style="text-align:right">Best objective</th>
                 <th>Status</th>
-                <th>Holder</th>
+                <th>First found</th>
                 <th>Type</th>
                 <th>Date</th>
-                <th style="text-align:right">Runtime (s)</th>
+                <th title="Later submission that reached the value with a lower reported time to solution">Faster</th>
+                <th>Proved by</th>
+                <th style="text-align:right" title="Tightest reported optimality bound (not checked)">Bound</th>
                 <th style="text-align:right">Subs</th>
             </tr>
         </thead>
@@ -787,36 +845,13 @@ def _render_leaderboard(html_text: str, problems, instances_groups, instance_sub
     for p in problems:
         pid = p["id"]
         pname = p.get("name", _pad(pid))
-        minimize = p.get("minimize") is not False
         insts = inst_by_problem.get(pid, {})
-        feas = _is_feasibility_problem({"instances": list(insts.values())})
         entries = instance_subs_by_problem.get(pid, {})
         recs = []
         for name, inst in insts.items():
-            raw_subs = entries.get(name, [])
-            champ = _lb_champion(raw_subs, minimize, feas)
-            if not champ:
-                continue
-            sub, v, no_value = champ
-            best_known = _cnum(_best_value(inst))
-            scale = max(1.0, abs(best_known) if best_known is not None else 0.0, abs(v))
-            if feas:
-                reached_best = abs(v) <= 1e-9
-            else:
-                reached_best = best_known is not None and abs(v - best_known) <= 1e-9 * scale
-            recs.append({
-                "problem_id": pid,
-                "instance": name,
-                "status": inst.get("status"),
-                "value": v,
-                "no_value": no_value and feas,
-                "reached_best": reached_best,
-                "holder": sub.get("submitter") or sub.get("author") or "",
-                "category": _cat_of(sub),
-                "date": sub.get("date") or "",
-                "runtime": sub.get("runtime_total"),
-                "n_subs": _feasible_count(raw_subs, feas),
-            })
+            rec = _lb_attribution_record(pid, inst, entries.get(name, []))
+            if rec:
+                recs.append(rec)
         if recs:
             recs.sort(key=lambda r: _instance_sort_key(r["instance"]))
             by_problem.append((pid, pname, recs))
@@ -832,10 +867,7 @@ def _render_leaderboard(html_text: str, problems, instances_groups, instance_sub
             _lb_problem_section(pid, pname, recs, open_section=False)
             for pid, pname, recs in by_problem
         )
-        legend = ('<div class="table-legend" style="margin:.4rem 0 .6rem;color:var(--muted)">'
-                  'Records are grouped by problem — expand a section for its table. One record per '
-                  'instance: the best feasible submission and who holds it. ★ = reaches the best-known '
-                  'objective. "Subs" counts the ranked feasible submissions for that instance.</div>')
+        legend = f'<div class="table-legend" style="margin:.4rem 0 .6rem;color:var(--muted)">{LB_LEGEND}</div>'
         content = f'<div class="lb-sections">{sections}</div>{legend}'
 
     html_text = _replace_container(html_text, "lb-content", content)
@@ -1092,7 +1124,7 @@ def _problem_instances_section(pid, instances, columns) -> str:
         best_cell = f"<strong>{best_str}</strong>" if inst.get("best_is_optimal") and best_str != "-" else best_str
         # Collapsed portfolio base: no single objective — show the λ sweep size.
         if best_str == "-" and inst.get("lambda_count"):
-            best_cell = f'<span class="muted">{_esc(inst["lambda_count"])} λ</span>'
+            best_cell = f'<span style="color:var(--muted)">{_esc(inst["lambda_count"])} λ</span>'
         src = inst.get("best_source_url")
         src_cell = (
             f'<a class="dl" href="{_esc(src)}" target="_blank" rel="noopener">'

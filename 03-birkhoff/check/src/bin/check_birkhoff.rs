@@ -23,8 +23,13 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 
-const VERSION: &str = "1.2";
+const VERSION: &str = "1.3";
+/// Float weights only (--allow-float-weights): relative slack for the weight sum.
 const CONVEXITY_REL_TOL: f64 = 1e-6;
+/// Float weights only (--allow-float-weights): an exact reconstruction may differ
+/// from the target by floating-point rounding of at most this fraction of the scale
+/// per entry (the same bound the site builder uses).
+const FLOAT_ENTRY_REL_TOL: f64 = 1e-9;
 
 #[derive(Debug, Deserialize, Serialize)]
 struct Instance {
@@ -44,10 +49,14 @@ struct InstanceFile {
     instances: HashMap<String, Instance>,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize)]
 struct Solution {
+    #[allow(dead_code)]
+    #[serde(default)]
     scaled_doubly_stochastic_matrix: Vec<u32>,
-    weights: Vec<f64>,
+    /// Kept as raw JSON numbers so integer weights are checked without going
+    /// through floating point.
+    weights: Vec<serde_json::Number>,
     permutations: Vec<u32>,
     id: String,
 }
@@ -84,110 +93,175 @@ fn is_valid_permutation(perm: &[u32], n: usize) -> bool {
     true
 }
 
+/// The weights as exact non-negative integers, or `None` if any weight is fractional.
+/// A float literal with an integral value (e.g. `398.0`) counts as an integer.
+fn integer_weights(weights: &[serde_json::Number]) -> Result<Option<Vec<u64>>, String> {
+    let mut out = Vec::with_capacity(weights.len());
+    for (i, w) in weights.iter().enumerate() {
+        if let Some(v) = w.as_u64() {
+            out.push(v);
+            continue;
+        }
+        let f = w.as_f64().ok_or_else(|| format!("weight {} ({w}) is not a number", i + 1))?;
+        if !f.is_finite() || f < 0.0 {
+            return Err(format!("weight {} ({w}) is negative or not finite", i + 1));
+        }
+        if f.fract() != 0.0 || f > (1u64 << 53) as f64 {
+            return Ok(None);
+        }
+        out.push(f as u64);
+    }
+    Ok(Some(out))
+}
+
+/// Permutations of the solution as 0-based column indices, one Vec per permutation.
+fn permutations(solution: &Solution, n: usize) -> Result<Vec<Vec<usize>>, String> {
+    let k = solution.weights.len();
+    if solution.permutations.len() != k * n {
+        return Err(format!(
+            "Permutation data length {} doesn't match expected {}",
+            solution.permutations.len(),
+            k * n
+        ));
+    }
+    (0..k)
+        .map(|i| {
+            let perm = &solution.permutations[i * n..(i + 1) * n];
+            if is_valid_permutation(perm, n) {
+                Ok(perm.iter().map(|&c| (c - 1) as usize).collect())
+            } else {
+                Err(format!("Permutation {} is not a valid permutation: {:?}", i + 1, perm))
+            }
+        })
+        .collect()
+}
+
+/// Reconstruct the matrix from weights and permutations (row r has its 1 in column perm[r]).
+fn reconstruct<T: Copy + Default + std::ops::AddAssign>(weights: &[T], perms: &[Vec<usize>], n: usize) -> Vec<T> {
+    let mut m = vec![T::default(); n * n];
+    for (w, perm) in weights.iter().zip(perms) {
+        for (row, &col) in perm.iter().enumerate() {
+            m[row * n + col] += *w;
+        }
+    }
+    m
+}
+
+/// Normalised squared Frobenius error (1 / (n² · scale²)) · Σ (target − reconstructed)².
+fn normalised_sq_frob(target: &[u32], reconstructed: &[f64], n: usize, scale: f64) -> f64 {
+    let sq: f64 = target
+        .iter()
+        .zip(reconstructed)
+        .map(|(&t, &r)| (t as f64 - r).powi(2))
+        .sum();
+    sq / ((n * n) as f64 * scale * scale)
+}
+
 fn check_birkhoff_decomposition(
     instance: &Instance,
     solution: &Solution,
     tolerance: f64,
+    allow_float_weights: bool,
 ) -> Result<bool, String> {
     let n = instance.n;
+    let target = &instance.scaled_doubly_stochastic_matrix;
+    let scale = instance.scale as u64;
 
-    // Get target matrix
-    let target_matrix: Vec<u32> = instance.scaled_doubly_stochastic_matrix.clone();
-
-    // Check that weights sum to scale (with relative tolerance for floating-point algorithms)
-    let weight_sum: f64 = solution.weights.iter().sum();
-    let scale_f = instance.scale as f64;
-
-    if (weight_sum - scale_f).abs() > CONVEXITY_REL_TOL * scale_f {
-        println!(
-            "    Weight sum {} does not equal scale {} (relative tolerance {:.6e})",
-            weight_sum, instance.scale, CONVEXITY_REL_TOL
-        );
-        return Ok(false);
-    }
-
-    let num_perms = solution.weights.len();
-    let expected_perm_data_len = num_perms * n;
-
-    if solution.permutations.len() != expected_perm_data_len {
-        println!(
-            "    Permutation data length {} doesn't match expected {}",
-            solution.permutations.len(),
-            expected_perm_data_len
-        );
-        return Ok(false);
-    }
-
-    // Reconstruct the matrix from the Birkhoff decomposition
-    let mut reconstructed = vec![0f64; n * n];
-
-    for i in 0..num_perms {
-        // Extract the i-th permutation vector
-        let start_idx = i * n;
-        let end_idx = (i + 1) * n;
-        let perm = &solution.permutations[start_idx..end_idx];
-
-        // Verify it's a valid permutation
-        if !is_valid_permutation(perm, n) {
-            println!(
-                "    Permutation {} is not a valid permutation: {:?}",
-                i + 1,
-                perm
-            );
+    let perms = match permutations(solution, n) {
+        Ok(p) => p,
+        Err(msg) => {
+            println!("    {msg}");
             return Ok(false);
         }
-
-        // Add weighted permutation to reconstruction
-        // For each row, the permutation gives the column index (1-indexed)
-        for row in 0..n {
-            let col = (perm[row] - 1) as usize; // Convert to 0-indexed
-            reconstructed[row * n + col] += solution.weights[i];
+    };
+    let weights = match integer_weights(&solution.weights) {
+        Ok(w) => w,
+        Err(msg) => {
+            println!("    {msg}");
+            return Ok(false);
         }
-    }
+    };
 
-    // Count non-zero weights
-    let num_nonzero_weights = solution.weights.iter().filter(|&&w| w != 0.0).count();
-
-    // Compute normalised squared Frobenius norm
-    //   (1 / (n² · scale²)) · Σ (target[i] - reconstructed[i])²
-    let sq_frob: f64 = target_matrix
-        .iter()
-        .zip(reconstructed.iter())
-        .map(|(&t, &r)| {
-            let d = t as f64 - r;
-            d * d
-        })
-        .sum();
-    let normalised_sq_frob = sq_frob / ((n * n) as f64 * scale_f * scale_f);
-
-    if tolerance == 0.0 {
-        if normalised_sq_frob != 0.0 {
-            // Find first mismatch for a helpful message
-            for i in 0..(n * n) {
-                if (target_matrix[i] as f64 - reconstructed[i]).abs() != 0.0 {
+    match weights {
+        // Integer weights: exact integer arithmetic.
+        Some(w) => {
+            let num_nonzero = w.iter().filter(|&&x| x != 0).count();
+            let sum: u64 = w.iter().sum();
+            if sum != scale {
+                println!("    Weight sum {sum} does not equal scale {scale}");
+                return Ok(false);
+            }
+            let rec = reconstruct(&w, &perms, n);
+            if tolerance == 0.0 {
+                if let Some(i) = (0..n * n).find(|&i| rec[i] != target[i] as u64) {
                     println!(
-                        "    Reconstruction mismatch at index {}: expected {}, got {}",
-                        i, target_matrix[i], reconstructed[i]
+                        "    Reconstruction mismatch at index {i}: expected {}, got {}",
+                        target[i], rec[i]
                     );
                     return Ok(false);
                 }
+                println!("    Valid decomposition with {num_nonzero} permutation matrices");
+            } else {
+                let rec_f: Vec<f64> = rec.iter().map(|&x| x as f64).collect();
+                let err = normalised_sq_frob(target, &rec_f, n, scale as f64);
+                println!(
+                    "    {num_nonzero} permutation matrices, normalised Frobenius² = {err:.6e} (tolerance {tolerance:.6e})"
+                );
+                if err > tolerance {
+                    return Ok(false);
+                }
             }
+            Ok(true)
         }
-        println!(
-            "    Valid decomposition with {} permutation matrices",
-            num_nonzero_weights
-        );
-    } else {
-        println!(
-            "    {} permutation matrices, normalised Frobenius² = {:.6e} (tolerance {:.6e})",
-            num_nonzero_weights, normalised_sq_frob, tolerance
-        );
-        if normalised_sq_frob > tolerance {
-            return Ok(false);
+        // Fractional weights: only with --allow-float-weights.
+        None => {
+            if !allow_float_weights {
+                let i = solution.weights.iter().position(|w| w.as_u64().is_none()
+                    && w.as_f64().map_or(true, |f| f.fract() != 0.0)).unwrap_or(0);
+                println!(
+                    "    Weight {} ({}) is not an integer. Weights are integers on the instance's scale; \
+                     fractional weights are only checked with --allow-float-weights.",
+                    i + 1,
+                    solution.weights[i]
+                );
+                return Ok(false);
+            }
+            let w: Vec<f64> = solution.weights.iter().map(|x| x.as_f64().unwrap_or(f64::NAN)).collect();
+            let num_nonzero = w.iter().filter(|&&x| x != 0.0).count();
+            let scale_f = scale as f64;
+            let sum: f64 = w.iter().sum();
+            if (sum - scale_f).abs() > CONVEXITY_REL_TOL * scale_f {
+                println!(
+                    "    Weight sum {sum} does not equal scale {scale} (relative tolerance {CONVEXITY_REL_TOL:.6e})"
+                );
+                return Ok(false);
+            }
+            let rec = reconstruct(&w, &perms, n);
+            if tolerance == 0.0 {
+                let slack = FLOAT_ENTRY_REL_TOL * scale_f;
+                if let Some(i) = (0..n * n).find(|&i| (target[i] as f64 - rec[i]).abs() > slack) {
+                    println!(
+                        "    Reconstruction mismatch at index {i}: expected {}, got {}",
+                        target[i], rec[i]
+                    );
+                    return Ok(false);
+                }
+                println!(
+                    "    Valid decomposition with {num_nonzero} permutation matrices (float weights, \
+                     rounding up to {FLOAT_ENTRY_REL_TOL:.0e} of the scale per entry)"
+                );
+            } else {
+                let err = normalised_sq_frob(target, &rec, n, scale_f);
+                println!(
+                    "    {num_nonzero} permutation matrices, normalised Frobenius² = {err:.6e} (tolerance {tolerance:.6e})"
+                );
+                if err > tolerance {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
         }
     }
-
-    Ok(true)
 }
 
 /// QOBLIB Birkhoff Decomposition Solution Checker
@@ -201,10 +275,17 @@ struct Cli {
     solution_file: String,
 
     /// Maximum allowed normalised squared Frobenius error.
-    /// When omitted (or 0), an exact integer reconstruction is required.
+    /// When omitted (or 0), an exact reconstruction is required.
     /// Use a small positive value (e.g. 1e-6) to accept approximate solutions.
     #[arg(long, default_value_t = 0.0, value_parser = parse_tolerance)]
     tolerance: f64,
+
+    /// Also accept fractional weights (opt-in). Without this flag every weight
+    /// must be an integer and the check uses exact integer arithmetic. With it,
+    /// fractional weights are checked in floating point, allowing rounding of at
+    /// most 1e-9 of the scale per entry.
+    #[arg(long)]
+    allow_float_weights: bool,
 }
 
 fn parse_tolerance(s: &str) -> Result<f64, String> {
@@ -283,7 +364,7 @@ fn main() {
 
         if let Some(instance) = instance_map.get(&solution_id) {
             print!("  Instance {}: ", solution_id);
-            match check_birkhoff_decomposition(instance, solution, tolerance) {
+            match check_birkhoff_decomposition(instance, solution, tolerance, cli.allow_float_weights) {
                 Ok(true) => {
                     passed += 1;
                 }
@@ -315,5 +396,85 @@ fn main() {
             passed + failed
         );
         std::process::exit(21);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// n = 2, scale 1000, target [[600, 400], [400, 600]].
+    fn instance() -> Instance {
+        Instance {
+            scaled_doubly_stochastic_matrix: vec![600, 400, 400, 600],
+            weights: vec![],
+            id: "B2".into(),
+            permutations: vec![],
+            scale: 1000,
+            n: 2,
+        }
+    }
+
+    fn solution(weights: &str, perms: Vec<u32>) -> Solution {
+        Solution {
+            scaled_doubly_stochastic_matrix: vec![],
+            weights: serde_json::from_str(weights).unwrap(),
+            permutations: perms,
+            id: "B2".into(),
+        }
+    }
+
+    fn check(weights: &str, perms: Vec<u32>, tolerance: f64, float: bool) -> bool {
+        check_birkhoff_decomposition(&instance(), &solution(weights, perms), tolerance, float).unwrap()
+    }
+
+    #[test]
+    fn exact_integer_decomposition_passes() {
+        assert!(check("[600, 400]", vec![1, 2, 2, 1], 0.0, false));
+    }
+
+    #[test]
+    fn integral_float_literals_count_as_integers() {
+        assert!(check("[600.0, 400.0]", vec![1, 2, 2, 1], 0.0, false));
+    }
+
+    #[test]
+    fn integer_mismatch_fails() {
+        // Weight sum is right, but the second matrix puts 400 on the diagonal.
+        assert!(!check("[600, 400]", vec![1, 2, 1, 2], 0.0, false));
+        // Weight sum differs from the scale by one unit: no slack for integers.
+        assert!(!check("[600, 399]", vec![1, 2, 2, 1], 0.0, false));
+    }
+
+    #[test]
+    fn fractional_weights_need_the_opt_in() {
+        let w = "[599.9999999999999, 400.0000000000001]";
+        assert!(!check(w, vec![1, 2, 2, 1], 0.0, false));
+        assert!(check(w, vec![1, 2, 2, 1], 0.0, true));
+    }
+
+    #[test]
+    fn float_mode_rejects_approximations() {
+        assert!(!check("[600.5, 399.5]", vec![1, 2, 2, 1], 0.0, true));
+    }
+
+    #[test]
+    fn approximate_mode_uses_the_tolerance() {
+        // Both matrices are the identity: every entry is off by 400, so the
+        // normalised Frobenius² is 4 · 400² / (4 · 1000²) = 0.16.
+        assert!(check("[600, 400]", vec![1, 2, 1, 2], 0.2, false));
+        assert!(!check("[600, 400]", vec![1, 2, 1, 2], 0.1, false));
+    }
+
+    #[test]
+    fn negative_weights_fail() {
+        assert!(!check("[1400, -400]", vec![1, 2, 2, 1], 0.0, false));
+        assert!(!check("[1400, -400]", vec![1, 2, 2, 1], 0.0, true));
+    }
+
+    #[test]
+    fn bad_permutation_fails() {
+        assert!(!check("[600, 400]", vec![1, 1, 2, 1], 0.0, false));
+        assert!(!check("[600, 400]", vec![1, 2, 2], 0.0, false));
     }
 }

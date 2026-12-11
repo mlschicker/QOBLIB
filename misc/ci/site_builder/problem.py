@@ -37,6 +37,7 @@ from .instances import (
 )
 from .metrics import attach_instance_metrics
 from .models import scan_model_files
+from .records import REFERENCE, load_records
 from .solutions import load_reference_map, read_solutions_folder
 from .submissions import read_csv_submissions_folder
 from .text import (
@@ -153,8 +154,48 @@ def _paradigm_status(optimal_reached: bool, para_best, best_value, minimize: boo
     return "found"
 
 
+def _record_source_url(problem_dir: Path, source: str, inst_subs: list[dict]) -> str:
+    """Link to the credited submission's summary row, else to its folder."""
+    for sub in inst_subs:
+        if sub.get("_source_dir") == source and sub.get("_source_file"):
+            return config.LINKS.blob(f"{problem_dir.name}/submissions/{sub['_source_file']}")
+    return config.LINKS.tree(f"{problem_dir.name}/submissions/{source}")
+
+
+def _credit(source: str, rows: list[dict]) -> dict | None:
+    """One credited source of a record, with the details the pages show."""
+    if not source:
+        return None
+    if source == REFERENCE:
+        return {"dir": REFERENCE}
+    out: dict = {"dir": source}
+    row = next((r for r in rows if r.get("_source_dir") == source), None)
+    if row is not None:
+        out["submitter"] = row.get("submitter") or row.get("author") or ""
+        out["date"] = row.get("date") or ""
+        out["category"] = row.get("category") or classify_submission(row)
+        if num_or_none(row.get("time_to_solution")) is not None:
+            out["time_to_solution"] = num_or_none(row.get("time_to_solution"))
+    return out
+
+
+def _record_attribution(record: dict, rows: list[dict]) -> dict:
+    """The attribution of one instance, from its records row (see records.py):
+    who found the best value first, who found it faster later, who proved it
+    optimal and how, and the tightest reported bound."""
+    return {
+        "found_by": _credit(record.get("source") or REFERENCE, rows),
+        "faster": [c for c in (_credit(f, rows) for f in record.get("faster") or ()) if c],
+        "proved_by": _credit(record.get("proved_by") or "", rows),
+        "proof": record.get("proof") or "",
+        "bound": record.get("bound"),
+        "bound_by": _credit(record.get("bound_source") or "", rows),
+    }
+
+
 def _resolve_best_values(problem_dir: Path, meta: dict, instances: list[dict],
-                         bkv_map: dict, csv_subs: dict) -> tuple[set, set, set]:
+                         bkv_map: dict, csv_subs: dict,
+                         records: dict) -> tuple[set, set, set]:
     """Annotate each instance with its best value + source, and report which
     compute paradigms reached the proven optimum."""
     solved_by_quantum_hw: set[str] = set()
@@ -200,55 +241,34 @@ def _resolve_best_values(problem_dir: Path, meta: dict, instances: list[dict],
             if not is_infeasible_sub(s)
         ]
 
+        # The best-known value and its credited source come from the records
+        # table written by update_bkv (solutions/records.csv), never from the
+        # values submissions claim in their CSVs: only the updater checks that a
+        # submission provides a solution file at that value. Without a record
+        # the reference value is shown.
+        record = records.get(inst_name)
         best_value = bkv if isinstance(bkv, (int, float)) else None
-        best_source_type = "solution" if best_value is not None else None
-        best_source_url = solution_source_url if best_value is not None else None
-
-        for sub in inst_subs:
-            sub_val = sub.get("value")
-            if not isinstance(sub_val, (int, float)):
-                continue
-            if best_value is None:
-                better = True
-            elif meta.get("minimize", True):
-                better = sub_val < best_value
-            else:
-                better = sub_val > best_value
-
-            # Strictly better submissions override the current best.
-            # Equal values keep the reference solution as source when available.
-            if better:
-                best_value = sub_val
-                best_source_type = "submission"
-                if sub.get("_source_file"):
-                    best_source_url = config.LINKS.blob(
-                        f"{problem_dir.name}/submissions/{sub['_source_file']}"
-                    )
-                else:
-                    best_source_url = config.LINKS.tree(f"{problem_dir.name}/submissions")
-
-        numeric_sub_vals = [sub.get("value") for sub in inst_subs if isinstance(sub.get("value"), (int, float))]
-        if (
-            best_source_type == "submission"
-            and solution_source_url
-            and inst.get("status") in ("optimal", "solved")
-            and numeric_sub_vals
-            and len({float(v) for v in numeric_sub_vals}) == 1
-        ):
-            # If all available submission values are identical for an optimally solved instance,
-            # prefer the repository reference solution as the canonical source.
+        if record and isinstance(record.get("value"), (int, float)):
+            best_value = record["value"]
+        elif record and best_value is None:
+            # Pure-feasibility problems (01) record no objective: every feasible
+            # solution meets the target. Show the objective feasible runs report.
+            claimed = [s["value"] for s in inst_subs if isinstance(s.get("value"), (int, float))]
+            if claimed:
+                best_value = (min if meta.get("minimize", True) else max)(claimed)
+        best_source_type = None
+        best_source_url = None
+        if record and record.get("source") not in (None, "", REFERENCE):
+            best_source_type = "submission"
+            best_source_url = _record_source_url(problem_dir, record["source"], inst_subs)
+        elif best_value is not None:
             best_source_type = "solution"
             best_source_url = solution_source_url
-
-        # In listings, prefer the repository reference source whenever it achieves the best value.
-        if (
-            solution_source_url
-            and isinstance(bkv, (int, float))
-            and isinstance(best_value, (int, float))
-            and abs(float(best_value) - float(bkv)) <= 1e-12
-        ):
-            best_source_type = "solution"
-            best_source_url = solution_source_url
+        if record and record.get("status"):
+            inst["status"] = record["status"]
+        if record:
+            all_rows = inst.get("submissions") or csv_subs.get(inst_name, [])
+            inst["record"] = _record_attribution(record, all_rows)
 
         if best_value is not None:
             inst["best_value"] = best_value
@@ -429,7 +449,7 @@ def build_problem(problem_id: str, problem_dir: Path) -> dict:
     instances.sort(key=lambda x: (x.get("vars") or 0, x.get("name", "")))
 
     solved_hw, solved_sim, solved_classical_sub = _resolve_best_values(
-        problem_dir, meta, instances, bkv_map, csv_subs
+        problem_dir, meta, instances, bkv_map, csv_subs, load_records(problem_dir)
     )
 
     # Per-instance "reached the optimum with a quantum submission" flag, mirroring

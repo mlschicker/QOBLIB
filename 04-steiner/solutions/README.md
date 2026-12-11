@@ -3,52 +3,55 @@
 
 > Auto-generated — the best-known value for each instance and the first source
 > (a submission directory, or `reference` for a curated reference solution)
-> that reached it.
+> that reached it. **Faster**: later submissions that reached it with a lower
+> reported time to solution. **Proved by**: the first source whose optimality
+> bound proves it optimal; *(bound)* marks a proof by a reported bound alone.
+> **Bound**: the tightest reported optimality bound. Bounds are not checked.
 
-| Instance | Best Known | Status | Source | Date |
-| :------- | ---------: | :----- | :----- | :--- |
-| stp_s003_l1_t2_h0_rs97531 | 4 | optimal | reference | — |
-| stp_s003_l1_t2_h3_rs24098 | 4 | optimal | reference | — |
-| stp_s003_l1_t2_h5_rs24098 | 4 | optimal | reference | — |
-| stp_s003_l1_t3_h0_rs24098 | 6 | optimal | reference | — |
-| stp_s003_l1_t3_h1_rs24098 | 4 | optimal | reference | — |
-| stp_s003_l2_t2_h4_rs24098 | 4 | optimal | reference | — |
-| stp_s003_l2_t2_h5_rs37235 | 5 | optimal | reference | — |
-| stp_s004_l1_t2_h4_rs37235 | 6 | optimal | reference | — |
-| stp_s004_l1_t3_h3_rs24098 | 6 | optimal | reference | — |
-| stp_s004_l1_t3_h3_rs97531 | 3 | optimal | reference | — |
-| stp_s020_l2_t3_h2_rs24098 | 228 | optimal | reference | — |
-| stp_s020_l2_t3_h3_rs97531 | 363 | best known | reference | — |
-| stp_s020_l2_t4_h0_rs24098 | 189 | best known | reference | — |
-| stp_s020_l2_t4_h3_rs37235 | 189 | optimal | reference | — |
-| stp_s020_l3_t3_h2_rs24098 | 355 | optimal | reference | — |
-| stp_s020_l3_t4_h0_rs24098 | 344 | best known | reference | — |
-| stp_s020_l3_t4_h2_rs97531 | 264 | optimal | reference | — |
-| stp_s020_l3_t4_h3_rs97531 | 217 | optimal | reference | — |
-| stp_s020_l4_t3_h3_rs37235 | 390 | best known | reference | — |
-| stp_s020_l4_t4_h0_rs24098 | 228 | best known | reference | — |
-| stp_s020_l4_t4_h3_rs37235 | 189 | optimal | reference | — |
-| stp_s020_l5_t3_h3_rs24098 | 296 | best known | reference | — |
-| stp_s020_l5_t4_h0_rs24098 | 242 | best known | reference | — |
-| stp_s020_l5_t4_h3_rs97531 | 95 | optimal | reference | — |
-| stp_s030_l2_t3_h1_rs97531 | 389 | optimal | reference | — |
-| stp_s030_l2_t3_h3_rs97531 | 388 | optimal | reference | — |
-| stp_s030_l2_t4_h2_rs97531 | 387 | optimal | reference | — |
-| stp_s030_l2_t5_h1_rs24098 | 430 | optimal | reference | — |
-| stp_s030_l3_t3_h1_rs97531 | 327 | optimal | reference | — |
-| stp_s030_l3_t3_h2_rs97531 | 343 | optimal | reference | — |
-| stp_s030_l3_t4_h0_rs24098 | 304 | best known | reference | — |
-| stp_s030_l3_t5_h1_rs24098 | 476 | optimal | reference | — |
-| stp_s030_l4_t3_h1_rs97531 | 328 | optimal | reference | — |
-| stp_s030_l4_t4_h0_rs97531 | 480 | best known | reference | — |
-| stp_s030_l4_t4_h2_rs97531 | 424 | optimal | reference | — |
-| stp_s030_l5_t3_h1_rs97531 | 320 | optimal | reference | — |
-| stp_s030_l5_t4_h0_rs24098 | 447 | optimal | reference | — |
-| stp_s050_l2_t3_h1_rs97531 | 834 | best known | reference | — |
-| stp_s050_l2_t4_h1_rs97531 | 756 | best known | reference | — |
-| stp_s050_l3_t6_h2_rs97531 | 343 | best known | reference | — |
-| stp_s060_l3_t4_h1_rs123 | 321 | best known | reference | — |
-| stp_s060_l5_t3_h0_rs97531 | 291 | optimal | reference | — |
-| stp_s070_l4_t6_h0_rs97531 | 375 | best known | reference | — |
+| Instance | Best Known | Status | Source | Date | Faster | Proved by | Bound |
+| :------- | ---------: | :----- | :----- | :--- | :----- | :-------- | ----: |
+| stp_s003_l1_t2_h0_rs97531 | 4 | optimal | reference | — | — | reference | 4 |
+| stp_s003_l1_t2_h3_rs24098 | 4 | optimal | reference | — | — | reference | 4 |
+| stp_s003_l1_t2_h5_rs24098 | 4 | optimal | reference | — | — | reference | 4 |
+| stp_s003_l1_t3_h0_rs24098 | 6 | optimal | reference | — | — | reference | 6 |
+| stp_s003_l1_t3_h1_rs24098 | 4 | optimal | reference | — | — | reference | 4 |
+| stp_s003_l2_t2_h4_rs24098 | 4 | optimal | reference | — | — | reference | 4 |
+| stp_s003_l2_t2_h5_rs37235 | 5 | optimal | reference | — | — | reference | 5 |
+| stp_s004_l1_t2_h4_rs37235 | 6 | optimal | reference | — | — | reference | 6 |
+| stp_s004_l1_t3_h3_rs24098 | 6 | optimal | reference | — | — | reference | 6 |
+| stp_s004_l1_t3_h3_rs97531 | 3 | optimal | reference | — | — | reference | 3 |
+| stp_s020_l2_t3_h2_rs24098 | 228 | optimal | reference | — | — | reference | 228 |
+| stp_s020_l2_t3_h3_rs97531 | 363 | best known | reference | — | — | — | — |
+| stp_s020_l2_t4_h0_rs24098 | 189 | best known | reference | — | — | — | — |
+| stp_s020_l2_t4_h3_rs37235 | 189 | optimal | reference | — | — | reference | 189 |
+| stp_s020_l3_t3_h2_rs24098 | 355 | optimal | reference | — | — | reference | 355 |
+| stp_s020_l3_t4_h0_rs24098 | 344 | best known | reference | — | — | — | — |
+| stp_s020_l3_t4_h2_rs97531 | 264 | optimal | reference | — | — | reference | 264 |
+| stp_s020_l3_t4_h3_rs97531 | 217 | optimal | reference | — | — | reference | 217 |
+| stp_s020_l4_t3_h3_rs37235 | 390 | best known | reference | — | — | — | — |
+| stp_s020_l4_t4_h0_rs24098 | 228 | best known | reference | — | — | — | — |
+| stp_s020_l4_t4_h3_rs37235 | 189 | optimal | reference | — | — | reference | 189 |
+| stp_s020_l5_t3_h3_rs24098 | 296 | best known | reference | — | — | — | — |
+| stp_s020_l5_t4_h0_rs24098 | 242 | best known | reference | — | — | — | — |
+| stp_s020_l5_t4_h3_rs97531 | 95 | optimal | reference | — | — | reference | 95 |
+| stp_s030_l2_t3_h1_rs97531 | 389 | optimal | reference | — | — | reference | 389 |
+| stp_s030_l2_t3_h3_rs97531 | 388 | optimal | reference | — | — | reference | 388 |
+| stp_s030_l2_t4_h2_rs97531 | 387 | optimal | reference | — | — | reference | 387 |
+| stp_s030_l2_t5_h1_rs24098 | 430 | optimal | reference | — | — | reference | 430 |
+| stp_s030_l3_t3_h1_rs97531 | 327 | optimal | reference | — | — | reference | 327 |
+| stp_s030_l3_t3_h2_rs97531 | 343 | optimal | reference | — | — | reference | 343 |
+| stp_s030_l3_t4_h0_rs24098 | 304 | best known | reference | — | — | — | — |
+| stp_s030_l3_t5_h1_rs24098 | 476 | optimal | reference | — | — | reference | 476 |
+| stp_s030_l4_t3_h1_rs97531 | 328 | optimal | reference | — | — | reference | 328 |
+| stp_s030_l4_t4_h0_rs97531 | 480 | best known | reference | — | — | — | — |
+| stp_s030_l4_t4_h2_rs97531 | 424 | optimal | reference | — | — | reference | 424 |
+| stp_s030_l5_t3_h1_rs97531 | 320 | optimal | reference | — | — | reference | 320 |
+| stp_s030_l5_t4_h0_rs24098 | 447 | optimal | reference | — | — | reference | 447 |
+| stp_s050_l2_t3_h1_rs97531 | 834 | best known | reference | — | — | — | — |
+| stp_s050_l2_t4_h1_rs97531 | 756 | best known | reference | — | — | — | — |
+| stp_s050_l3_t6_h2_rs97531 | 343 | best known | reference | — | — | — | — |
+| stp_s060_l3_t4_h1_rs123 | 321 | best known | reference | — | — | — | — |
+| stp_s060_l5_t3_h0_rs97531 | 291 | optimal | reference | — | — | reference | 291 |
+| stp_s070_l4_t6_h0_rs97531 | 375 | best known | reference | — | — | — | — |
 
 <!-- BKV:END -->

@@ -32,11 +32,11 @@ This directory contains the submission for the problem **brock200-2**.
 | ====== |  |
 | Hardware Specifications | Apple M5 Max (arm64, 64GB), numpy CPU backend; identical algorithm runs on CuPy/RTX 5090 |
 | ====== |  |
-| Total Runtime | 21.6 |
-| Time to Solution | 21.6 |
-| CPU Runtime | 21.6 |
+| Total Runtime | 22.0 |
+| Time to Solution | 7.4 |
+| CPU Runtime | 22.0 |
 | GPU Runtime | N/A |
 | QPU Runtime | N/A |
 | Other HW Runtime | N/A |
 | ====== |  |
-| Remarks | Independent set sizes over seeds [42, 43, 44, 45, 46]: [12, 12, 12, 12, 12] (proven optimum 12). Feasibility guaranteed by deterministic repair postprocessing. Quantum-inspired GPU-parallel SA (flip moves on the penalty QUBO). |
+| Remarks | Independent set sizes over seeds [42, 43, 44, 45, 46]: [12, 12, 12, 12, 12] (proven optimum 12). Feasibility guaranteed by deterministic repair postprocessing. Quantum-inspired GPU-parallel SA (flip moves). |

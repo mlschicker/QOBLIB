@@ -15,59 +15,62 @@ In particular, the standard GUROBI `.sol` format (one `x#<index> <value>` line p
 
 > Auto-generated — the best-known value for each instance and the first source
 > (a submission directory, or `reference` for a curated reference solution)
-> that reached it.
+> that reached it. **Faster**: later submissions that reached it with a lower
+> reported time to solution. **Proved by**: the first source whose optimality
+> bound proves it optimal; *(bound)* marks a proof by a reported bound alone.
+> **Bound**: the tightest reported optimality bound. Bounds are not checked.
 
-| Instance | Best Known | Status | Source | Date |
-| :------- | ---------: | :----- | :----- | :--- |
-| C125-9 | 34 | optimal | reference | — |
-| C4000-5 | 18 | best known | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker) | 2025-07-15 |
-| C500-9 | 57 | best known | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker) | 2025-07-15 |
-| MANN-a9 | 3 | optimal | reference | — |
-| R_1000_005_1 | 117 | best known | [20260806_ParallelILS_Hegade](../submissions/20260806_ParallelILS_Hegade) | 2026-08-06 |
-| R_500_005_1 | 91 | best known | [20260806_ParallelILS_Hegade](../submissions/20260806_ParallelILS_Hegade) | 2026-08-06 |
-| aves-sparrow-social | 13 | optimal | reference | — |
-| brock200-1 | 6 | optimal | reference | — |
-| brock200-2 | 12 | optimal | reference | — |
-| brock200-3 | 9 | optimal | reference | — |
-| brock200-4 | 8 | optimal | reference | — |
-| brock400-1 | 27 | optimal | reference | — |
-| brock800-1 | 23 | optimal | reference | — |
-| c-fat200-1 | 18 | optimal | reference | — |
-| chesapeake | 17 | optimal | reference | — |
-| es60fst01 | 60 | optimal | reference | — |
-| es60fst02 | 88 | optimal | reference | — |
-| es60fst03 | 55 | optimal | reference | — |
-| es60fst04 | 78 | optimal | reference | — |
-| farm | 10 | optimal | reference | — |
-| football | 16 | optimal | reference | — |
-| frb100-40 | 97 | best known | [20261102_NuMVC_Canli](../submissions/20261102_NuMVC_Canli) | 2026-11-02 |
-| frb45-21-3 | 45 | optimal | reference | — |
-| frb50-23-3 | 50 | optimal | reference | — |
-| frb53-24-1 | 53 | best known | [20260806_ParallelILS_Hegade](../submissions/20260806_ParallelILS_Hegade) | 2026-08-06 |
-| frb59-26-2 | 59 | optimal | reference | — |
-| gen200_p0-9_44 | 44 | optimal | reference | — |
-| hamming10-4 | 40 | best known | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker) | 2025-07-15 |
-| hamming6-2 | 2 | optimal | reference | — |
-| hamming6-4 | 12 | optimal | reference | — |
-| ibm32 | 13 | optimal | reference | — |
-| insecta-ant-colony1-day38 | 6 | optimal | reference | — |
-| insecta-ant-colony3-day09 | 9 | optimal | reference | — |
-| johnson16-2-4 | 15 | optimal | reference | — |
-| johnson8-2-4 | 7 | optimal | reference | — |
-| johnson8-4-4 | 5 | optimal | reference | — |
-| karate | 20 | optimal | reference | — |
-| keller4 | 11 | optimal | reference | — |
-| keller6 | 59 | best known | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker) | 2025-07-15 |
-| mammalia-kangaroo-interactions | 4 | optimal | reference | — |
-| p_hat1500-1 | 12 | optimal | reference | — |
-| p_hat1500-3 | 94 | optimal | reference | — |
-| sloane_1dc_128 | 16 | optimal | reference | — |
-| sloane_1dc_64 | 10 | optimal | reference | — |
-| sloane_1zc_128 | 18 | optimal | reference | — |
-| sloane_2dc_128 | 5 | optimal | reference | — |
-| socfb-haverford76 | 282 | best known | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker) | 2025-07-15 |
-| socfb-trinity100 | 499 | best known | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker) | 2025-07-15 |
-| sorrell4 | 24 | optimal | reference | — |
-| sorrell7 | 198 | best known | [20260806_ParallelILS_Hegade](../submissions/20260806_ParallelILS_Hegade) | 2026-08-06 |
+| Instance | Best Known | Status | Source | Date | Faster | Proved by | Bound |
+| :------- | ---------: | :----- | :----- | :--- | :----- | :-------- | ----: |
+| C125-9 | 34 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 34 |
+| C4000-5 | 18 | best known | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker) | 2025-07-15 | — | — | 330 |
+| C500-9 | 57 | best known | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker) | 2025-07-15 | [20261102_NuMVC_Canli](../submissions/20261102_NuMVC_Canli) | — | 94 |
+| MANN-a9 | 3 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 3 |
+| R_1000_005_1 | 117 | best known | [20260806_ParallelILS_Hegade](../submissions/20260806_ParallelILS_Hegade) | 2026-08-06 | [20261102_NuMVC_Canli](../submissions/20261102_NuMVC_Canli) | — | 252 |
+| R_500_005_1 | 91 | best known | [20260806_ParallelILS_Hegade](../submissions/20260806_ParallelILS_Hegade) | 2026-08-06 | [20261102_NuMVC_Canli](../submissions/20261102_NuMVC_Canli) | — | 128 |
+| aves-sparrow-social | 13 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20261102_NuMVC_Canli](../submissions/20261102_NuMVC_Canli) | reference | 13 |
+| brock200-1 | 6 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 6 |
+| brock200-2 | 12 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker) | reference | 12 |
+| brock200-3 | 9 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 9 |
+| brock200-4 | 8 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 8 |
+| brock400-1 | 27 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker) | reference | 27 |
+| brock800-1 | 23 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker) | reference | 23 |
+| c-fat200-1 | 18 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 18 |
+| chesapeake | 17 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20261102_NuMVC_Canli](../submissions/20261102_NuMVC_Canli) | reference | 17 |
+| es60fst01 | 60 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 60 |
+| es60fst02 | 88 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 88 |
+| es60fst03 | 55 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 55 |
+| es60fst04 | 78 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 78 |
+| farm | 10 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 10 |
+| football | 16 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 16 |
+| frb100-40 | 97 | best known | [20261102_NuMVC_Canli](../submissions/20261102_NuMVC_Canli) | 2026-11-02 | — | — | 100 |
+| frb45-21-3 | 45 | optimal | reference | — | [20261102_NuMVC_Canli](../submissions/20261102_NuMVC_Canli) | reference | 45 |
+| frb50-23-3 | 50 | optimal | reference | — | — | reference | 50 |
+| frb53-24-1 | 53 | optimal | [20260806_ParallelILS_Hegade](../submissions/20260806_ParallelILS_Hegade) | 2026-08-06 | — | [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) *(bound)* | 53 |
+| frb59-26-2 | 59 | optimal | [20261102_NuMVC_Canli](../submissions/20261102_NuMVC_Canli) | 2026-11-02 | — | [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) *(bound)* | 59 |
+| gen200_p0-9_44 | 44 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 44 |
+| hamming10-4 | 40 | best known | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker) | 2025-07-15 | [20261102_NuMVC_Canli](../submissions/20261102_NuMVC_Canli) | — | 47 |
+| hamming6-2 | 2 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 2 |
+| hamming6-4 | 12 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 12 |
+| ibm32 | 13 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 13 |
+| insecta-ant-colony1-day38 | 6 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 6 |
+| insecta-ant-colony3-day09 | 9 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 9 |
+| johnson16-2-4 | 15 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 15 |
+| johnson8-2-4 | 7 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 7 |
+| johnson8-4-4 | 5 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 5 |
+| karate | 20 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker), [20261102_NuMVC_Canli](../submissions/20261102_NuMVC_Canli) | reference | 20 |
+| keller4 | 11 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 11 |
+| keller6 | 59 | best known | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker) | 2025-07-15 | [20261102_NuMVC_Canli](../submissions/20261102_NuMVC_Canli) | — | 164 |
+| mammalia-kangaroo-interactions | 4 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 4 |
+| p_hat1500-1 | 12 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20261102_NuMVC_Canli](../submissions/20261102_NuMVC_Canli) | reference | 12 |
+| p_hat1500-3 | 94 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20261102_NuMVC_Canli](../submissions/20261102_NuMVC_Canli) | reference | 94 |
+| sloane_1dc_128 | 16 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 16 |
+| sloane_1dc_64 | 10 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 10 |
+| sloane_1zc_128 | 18 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 18 |
+| sloane_2dc_128 | 5 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 5 |
+| socfb-haverford76 | 282 | optimal | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker) | 2025-07-15 | [20261102_NuMVC_Canli](../submissions/20261102_NuMVC_Canli) | [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | 282 |
+| socfb-trinity100 | 499 | best known | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker) | 2025-07-15 | [20261102_NuMVC_Canli](../submissions/20261102_NuMVC_Canli) | — | 541 |
+| sorrell4 | 24 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20261102_NuMVC_Canli](../submissions/20261102_NuMVC_Canli) | reference | 24 |
+| sorrell7 | 198 | best known | [20260806_ParallelILS_Hegade](../submissions/20260806_ParallelILS_Hegade) | 2026-08-06 | [20261102_NuMVC_Canli](../submissions/20261102_NuMVC_Canli) | — | 268 |
 
 <!-- BKV:END -->

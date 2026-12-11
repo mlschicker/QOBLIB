@@ -142,6 +142,101 @@ function lbParadigmBests(problem_id, instance, allSubs, minimize, feas) {
 }
 
 // ---------------------------------------------------------------------------
+// Attribution (Overall view)
+// The overall records come from the best-known records table, attached to each
+// instance as `inst.record` by the site builder (problem._record_attribution):
+// who found the best value first, who found it faster later, who proved it
+// optimal and how, and the tightest reported bound. Mirrors
+// _lb_attribution_record / _lb_record_row in overview_pages.py.
+// ---------------------------------------------------------------------------
+
+const LB_LEGEND =
+    "Records are grouped by problem — expand a section for its table. One record per " +
+    "instance, from the best-known records. First found: the first submission " +
+    "that reached the best value with a solution file. Faster: the latest " +
+    "submission that reached it with a lower reported time to solution than every " +
+    "earlier one. Proved by: the first submission whose optimality bound " +
+    "proves the value optimal; \u201cbound\u201d marks a proof by a reported bound " +
+    "alone. Bound: the tightest reported bound of an unproven instance. " +
+    "Times and bounds are reported by the submitters and are not checked. " +
+    "\u201cSubs\u201d counts the feasible submissions for that instance.";
+
+// Seconds, as fmtSec in instance.js (ported as _fmt_sec in overview_pages.py).
+function lbFmtSec(v) {
+    if (v == null || !Number.isFinite(Number(v))) return "-";
+    v = Number(v);
+    const a = Math.abs(v);
+    if (a !== 0 && (a >= 1e5 || a < 1e-3)) return v.toExponential(1) + " s";
+    const dp = a < 0.01 ? 3 : a < 10 ? 2 : a < 1000 ? 1 : 0;
+    return Number(v.toFixed(dp)).toLocaleString("en-US") + " s";
+}
+
+function lbCreditHtml(pid, credit) {
+    if (!credit) return "—";
+    if (credit.dir === "reference") {
+        return '<span style="color:var(--muted)" title="Curated reference solution">reference</span>';
+    }
+    return `<a class="rlink" href="${qSubmissionUrl(pid, credit.dir)}" title="${qEsc(credit.dir)}">${qEsc(credit.submitter || credit.dir)}</a>`;
+}
+
+// One overall record, or null when no submission is involved (reference only).
+function lbAttributionRecord(pid, inst, rawSubs) {
+    const rec = inst.record || {};
+    const found = rec.found_by;
+    if (!found) return null;
+    const nSubs = rawSubs.filter(lbFeasible).length;
+    const faster = rec.faster || [];
+    const credits = [found, ...faster, rec.proved_by, rec.bound_by];
+    if (!nSubs && !credits.some((c) => c && c.dir !== "reference")) return null;
+    const bv = lbNum(inst.best_value ?? inst.bkv);
+    return {
+        problem_id: pid,
+        instance: inst.name,
+        status: inst.status,
+        value: Number.isFinite(bv) ? bv : null,
+        found,
+        category: found.category || null,
+        faster: faster.length ? faster[faster.length - 1] : null,
+        nFaster: faster.length,
+        proved: rec.proved_by || null,
+        proof: rec.proof || "",
+        bound: rec.proved_by ? null : (rec.bound ?? null),
+        boundBy: rec.bound_by || null,
+        nSubs,
+    };
+}
+
+function lbAttributionRowHtml(r) {
+    const pid = r.problem_id;
+    let faster = "—";
+    if (r.faster) {
+        const more = r.nFaster > 1 ? ` <span style="color:var(--muted)">+${r.nFaster - 1}</span>` : "";
+        faster = `${lbCreditHtml(pid, r.faster)} <span class="mono">${lbFmtSec(r.faster.time_to_solution)}</span>${more}`;
+    }
+    let proved = r.proved ? lbCreditHtml(pid, r.proved) : "—";
+    if (r.proof === "bound") {
+        proved += ' <span class="badge b-tag" title="Proven by a reported optimality bound alone; bounds are not checked">bound</span>';
+    }
+    let bound = "—";
+    if (r.bound != null) {
+        const who = (r.boundBy && (r.boundBy.submitter || r.boundBy.dir)) || "";
+        bound = `<span title="Reported by ${qEsc(who)}; not checked">${qFmtNum(r.bound)}</span>`;
+    }
+    return `<tr data-export-key="${qEsc(String(pid) + "::" + r.instance)}">
+        <td class="mono"><a class="rlink mono" href="${qInstanceUrl(pid, r.instance)}">${qEsc(r.instance)}</a></td>
+        <td class="num">${r.value != null ? qFmtNum(r.value) : "feasible"}</td>
+        <td>${qStatusPill(r.status)}</td>
+        <td>${lbCreditHtml(pid, r.found)}</td>
+        <td>${r.category ? qCatBadge(r.category) : "—"}</td>
+        <td class="mono">${qEsc(qFmtDate(r.found.date))}</td>
+        <td>${faster}</td>
+        <td>${proved}</td>
+        <td class="num">${bound}</td>
+        <td class="num">${r.nSubs}</td>
+    </tr>`;
+}
+
+// ---------------------------------------------------------------------------
 // State
 // ---------------------------------------------------------------------------
 
@@ -192,15 +287,9 @@ async function initLeaderboardPage() {
                 instanceSubsMap[p.id][inst.name] = rawSubs;
                 instanceMeta[p.id][inst.name] = { minimize, feas, inst };
 
-                // --- Overall champion (any paradigm) ---
-                const overallChamp = lbChampion(rawSubs, minimize, feas, null);
-                if (overallChamp) {
-                    const allFeas = rawSubs
-                        .filter(lbFeasible)
-                        .map((s) => { const raw = lbNum(s.value); const v = !Number.isFinite(raw) && feas ? 0 : raw; return { v }; })
-                        .filter((o) => Number.isFinite(o.v));
-                    records.push(lbMakeRecord(p.id, inst, overallChamp, feas, allFeas));
-                }
+                // --- Overall record (from the best-known records) ---
+                const overall = lbAttributionRecord(p.id, inst, rawSubs);
+                if (overall) records.push(overall);
 
                 // --- Quantum champion (quantum_hw | quantum_sim) ---
                 const qChamp = lbChampion(rawSubs, minimize, feas, QUANTUM_CATS);
@@ -363,21 +452,32 @@ function lbRecordRowHtml(r, showGap) {
 // A collapsible <details> section for one problem's records (mirrors
 // _lb_problem_section in overview_pages.py).
 function lbProblemSectionHtml(pid, recs, showGap, openSection) {
-    const nBest = recs.reduce((s, r) => s + (r.reachedBest ? 1 : 0), 0);
-    const bestChip = nBest
-        ? `<span class="lb-sec-best" title="Records reaching the best-known objective">★ ${nBest.toLocaleString()}</span>`
-        : "";
-    const rows = recs.map((r) => lbRecordRowHtml(r, showGap)).join("");
-    return `<details class="lb-prob-section"${openSection ? " open" : ""} data-problem="${qEsc(pid)}">
-        <summary>
-            <a class="badge b-type" href="${qProblemUrl(pid)}" onclick="event.stopPropagation()">${String(pid).padStart(2, "0")}</a>
-            <span class="lb-sec-name">${qEsc(lbProblemName(pid))}</span>
-            <span class="lb-sec-counts"><span class="lb-sec-recs">${recs.length.toLocaleString()} record${recs.length !== 1 ? "s" : ""}</span>${bestChip}</span>
-        </summary>
-        <div class="tw"><table>
-            <thead>
-                <tr>
-                    <th>Instance</th>
+    const overall = activeView === "overall";
+    let chip = "";
+    if (overall) {
+        const nProven = recs.reduce((s, r) => s + (r.proved ? 1 : 0), 0);
+        chip = nProven
+            ? `<span class="lb-sec-best" title="Records proven optimal">✓ ${nProven.toLocaleString()}</span>`
+            : "";
+    } else {
+        const nBest = recs.reduce((s, r) => s + (r.reachedBest ? 1 : 0), 0);
+        chip = nBest
+            ? `<span class="lb-sec-best" title="Records reaching the best-known objective">★ ${nBest.toLocaleString()}</span>`
+            : "";
+    }
+    const rows = recs.map((r) => (overall ? lbAttributionRowHtml(r) : lbRecordRowHtml(r, showGap))).join("");
+    const head = overall
+        ? `<th>Instance</th>
+                    <th style="text-align:right">Best objective</th>
+                    <th>Status</th>
+                    <th>First found</th>
+                    <th>Type</th>
+                    <th>Date</th>
+                    <th title="Later submission that reached the value with a lower reported time to solution">Faster</th>
+                    <th>Proved by</th>
+                    <th style="text-align:right" title="Tightest reported optimality bound (not checked)">Bound</th>
+                    <th style="text-align:right">Subs</th>`
+        : `<th>Instance</th>
                     <th style="text-align:right">Best objective</th>
                     ${showGap ? '<th style="text-align:right" title="Gap to the global best-known value">Gap to best</th>' : ""}
                     <th>Status</th>
@@ -385,7 +485,17 @@ function lbProblemSectionHtml(pid, recs, showGap, openSection) {
                     <th>Type</th>
                     <th>Date</th>
                     <th style="text-align:right">Runtime (s)</th>
-                    <th style="text-align:right">Subs</th>
+                    <th style="text-align:right">Subs</th>`;
+    return `<details class="lb-prob-section"${openSection ? " open" : ""} data-problem="${qEsc(pid)}">
+        <summary>
+            <a class="badge b-type" href="${qProblemUrl(pid)}" onclick="event.stopPropagation()">${String(pid).padStart(2, "0")}</a>
+            <span class="lb-sec-name">${qEsc(lbProblemName(pid))}</span>
+            <span class="lb-sec-counts"><span class="lb-sec-recs">${recs.length.toLocaleString()} record${recs.length !== 1 ? "s" : ""}</span>${chip}</span>
+        </summary>
+        <div class="tw"><table>
+            <thead>
+                <tr>
+                    ${head}
                 </tr>
             </thead>
             <tbody>${rows}</tbody>
@@ -460,11 +570,13 @@ function renderLeaderboard() {
         .map((p) => lbProblemSectionHtml(p, byProblem.get(p), showGap, openAll))
         .join("");
 
-    const viewLabel = activeView === "quantum" ? "best quantum submission" : "best feasible submission";
-    const paradigmExtra = paradigm ? ` (${(qCATS[paradigm] || qCATS.classical).label} only)` : "";
+    const paradigmExtra = paradigm ? ` Showing records first found by ${(qCATS[paradigm] || qCATS.classical).label} submissions only.` : "";
+    const legend = activeView === "quantum"
+        ? `Records are grouped by problem — expand a section for its table. One record per instance: the best quantum submission${paradigm ? ` (${(qCATS[paradigm] || qCATS.classical).label} only)` : ""} and who holds it. ★ = reaches the best-known objective. "Subs" counts the ranked feasible submissions for that instance (quantum only). Gap = |quantum best − global best| / |global best|.`
+        : LB_LEGEND + paradigmExtra;
 
     content.innerHTML = `<div class="lb-sections">${sections}</div>
-    <div class="table-legend" style="margin:.4rem 0 .6rem;color:var(--muted)">Records are grouped by problem — expand a section for its table. One record per instance: the ${viewLabel}${paradigmExtra} and who holds it. ★ = reaches the best-known objective. "Subs" counts the ranked feasible submissions for that instance${activeView === "quantum" ? " (quantum only)" : ""}.${showGap ? " Gap = |quantum best − global best| / |global best|." : ""}</div>`;
+    <div class="table-legend" style="margin:.4rem 0 .6rem;color:var(--muted)">${legend}</div>`;
 
     // Each section's table is independently sortable by its column headers.
     qEnableTableSorting(content);
@@ -496,8 +608,38 @@ function getLeaderboardRows() {
         );
 }
 
+function lbCreditText(c) {
+    if (!c) return "";
+    return c.dir === "reference" ? "reference" : `${c.submitter || ""} (${c.dir})`;
+}
+
 function downloadLeaderboardCsv() {
     const rows = getLeaderboardRows();
+    if (activeView === "overall") {
+        const headers = [
+            "Problem ID", "Instance", "Best objective", "Status", "First found", "Type", "Date",
+            "Faster", "Faster time to solution (s)", "Proved by", "Proof", "Bound", "Bound reported by",
+            "Submissions",
+        ];
+        const data = rows.map((r) => [
+            String(r.problem_id).padStart(2, "0"),
+            r.instance,
+            r.value ?? "feasible",
+            r.status,
+            lbCreditText(r.found),
+            r.category ? (qCATS[r.category] || qCATS.classical).label : "",
+            qFmtDate(r.found.date),
+            lbCreditText(r.faster),
+            r.faster?.time_to_solution ?? "",
+            lbCreditText(r.proved),
+            r.proof,
+            r.bound ?? "",
+            r.bound != null ? lbCreditText(r.boundBy) : "",
+            r.nSubs,
+        ]);
+        qDownloadCsv("qoblib_leaderboard.csv", headers, data);
+        return;
+    }
     const headers = [
         "Problem ID", "Instance", "Best objective", "Reaches best", "Status",
         "Holder", "Type", "Date", "Runtime (s)", "Submissions",

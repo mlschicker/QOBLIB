@@ -26,7 +26,7 @@ This directory contains the submission for the problem **B8_8_1**.
 | Algorithm Type | Stochastic |
 | Paradigm | Quantum Hardware |
 | # Runs | 1 |
-| # Feasible Runs | 1 |
+| # Feasible Runs | 0 |
 | # Successful Runs | 0 |
 | Success Threshold | 1e-6 |
 | ====== |  |
@@ -39,4 +39,4 @@ This directory contains the submission for the problem **B8_8_1**.
 | QPU Runtime | 756 |
 | Other HW Runtime | 0 |
 | ====== |  |
-| Remarks | Approximate cost is $f(X) = (1/2) (1/n^2) \\| X - D^* \\|^2_F$ where $D^*$ is the $n$ by $n$ target doubly stochastic matrix and $X$ its (approximate) decomposition. The approximate decomposition is $X = sum_i \lambda[i] permutation[i]$ where lambda[i] = w[i] / sum_j w[j] is a normalized weight. The cost reported in the 'objective_time_series' does not use normalized weights except in the last entry. <br>The algorithm is executed over $k$ sequential steps, with the number of decision variables increasing at each step. The reported number of decision variables corresponds to the final step, which has the largest number of decision variables. The CPU time is computed using the total usage time in the IBM Quantum platform, minus the QPU time.  |
+| Remarks | Approximate cost is $f(X) = (1/2) (1/n^2) \\| X - D^* \\|^2_F$ where $D^*$ is the $n$ by $n$ target doubly stochastic matrix and $X$ its (approximate) decomposition. The approximate decomposition is $X = sum_i \lambda[i] permutation[i]$ where lambda[i] = w[i] / sum_j w[j] is a normalized weight. The cost reported in the 'objective_time_series' does not use normalized weights except in the last entry. <br>The algorithm is executed over $k$ sequential steps, with the number of decision variables increasing at each step. The reported number of decision variables corresponds to the final step, which has the largest number of decision variables. The CPU time is computed using the total usage time in the IBM Quantum platform, minus the QPU time. [QOBLIB maintainers, 2026-12-11: # Feasible Runs and # Successful Runs set to 0 because the solution file does not reconstruct the target matrix exactly.] |

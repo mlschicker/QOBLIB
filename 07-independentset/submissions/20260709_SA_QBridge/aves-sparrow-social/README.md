@@ -39,4 +39,4 @@ This directory contains the submission for the problem **aves-sparrow-social**.
 | QPU Runtime | N/A |
 | Other HW Runtime | N/A |
 | ====== |  |
-| Remarks | Independent set sizes over seeds [42, 43, 44, 45, 46]: [13, 13, 13, 13, 13] (proven optimum 13). Feasibility guaranteed by deterministic repair postprocessing. Quantum-inspired GPU-parallel SA (flip moves on the penalty QUBO). |
+| Remarks | Independent set sizes over seeds [42, 43, 44, 45, 46]: [13, 13, 13, 13, 13] (proven optimum 13). Feasibility guaranteed by deterministic repair postprocessing. Quantum-inspired GPU-parallel SA (flip moves). |
