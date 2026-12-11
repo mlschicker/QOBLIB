@@ -1056,7 +1056,7 @@ _PERF_CHARTS = [
     ("profile", "profile-body", "has_profile", "Solution quality (performance profile)",
      "Share of instances each group brings within a given optimality gap of the best-known objective. Higher is better; the value at “best” is the share solved exactly."),
     ("scaling", "scaling-body", "has_scaling", "Runtime scaling with instance size",
-     "Fastest feasible runtime (log scale) per instance versus {size} — shows how each group scales."),
+     "Fastest feasible runtime (log scale) per instance versus {size} — shows how each group scales. A runtime of 0 is shown on a separate 0 row below the log scale."),
 ]
 
 
