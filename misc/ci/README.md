@@ -172,11 +172,27 @@ reference solutions, and writes one best-known value per instance:
 
 - copies an improving submission solution into `NN-problem/solutions/` (one file
   per instance),
-- writes `solutions/records.csv`, the machine-readable records table
-  (`instance,value,status,source,date`; `source` is the credited submission
-  folder or `reference`), and
+- writes `solutions/records.csv`, the machine-readable records table, and
 - renders the attributed table inside each `solutions/README.md` between the
   `<!-- BKV:START … -->` / `<!-- BKV:END -->` markers from the same records.
+
+The records table has one row per instance:
+
+| Column | Meaning |
+| :----- | :------ |
+| `instance` | instance name |
+| `value` | best-known objective (empty for pure-feasibility problems) |
+| `status` | `optimal`, `best_known`, `solved` or `open` |
+| `source`, `date` | the first submission (by Date) that reached `value` with a solution file, or `reference` |
+| `faster` | later submissions that reached `value` with a reported Time to Solution below every earlier one, oldest first, `;`-separated |
+| `proved_by` | the first submission whose Optimality Bound equals `value`, or `reference` for a curated optimum that predates the submissions; later proofs are not credited |
+| `proof` | `solution` if the prover also reached `value` with a solution file, `bound` if it only reported the bound |
+| `bound`, `bound_source` | the tightest reported Optimality Bound and the first submission that reported it (`value` and the prover once proven) |
+
+A proof by a bound makes the status `optimal`. Bounds are claims and cannot be
+checked; a bound beyond the best-known value contradicts a found solution, so the
+updater prints a warning and ignores it. Times are compared as reported, without
+normalising hardware.
 
 `records.csv` is what other code reads for the current best-known values
 (`site_builder/records.py`), including the updater itself on its next run and

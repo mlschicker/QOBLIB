@@ -134,6 +134,92 @@ def _asserts_optimum(sub: dict, value: float) -> bool:
 _fmt_value = fmt_value
 
 
+def _same(a: float, b: float) -> bool:
+    return abs(a - b) <= 1e-9 * max(1.0, abs(b))
+
+
+def _row_order(sub: dict) -> tuple[str, str]:
+    """Replay order of submission rows: Date, then folder name."""
+    return ((sub.get("date") or "").strip() or FAR_FUTURE, sub.get("_source_dir", ""))
+
+
+def _attribution(current: dict, at_best: list[dict], rows: list[dict], minimize: bool,
+                 ref_optimal: bool, from_submission: bool, prev: dict) -> dict:
+    """The attribution columns of one record (see site_builder.records).
+
+    ``at_best``: the eligible submissions at the best value, oldest first.
+    ``rows``: every summary row of the instance, eligible or not; a bound needs no
+    solution file. ``ref_optimal``: the reference is curated optimal at the best
+    value. ``from_submission``: that reference file came from a submission.
+    """
+    best = current["value"]
+    first = None if current["is_reference"] else current["source"]
+
+    # Faster: a later submission at the value whose reported Time to Solution is
+    # below every time reported before it.
+    faster: list[str] = []
+    fastest: float | None = None
+    for cand in at_best:
+        t = cand["tts"]
+        if cand["source"] == first:
+            fastest = t
+            continue
+        if t is not None and (fastest is None or t < fastest):
+            faster.append(cand["source"])
+            fastest = t
+
+    # Bounds are claims: they cannot be checked. A bound beyond the best value
+    # contradicts a solution that was found, so it is reported and ignored.
+    valid: list[tuple[float, str]] = []
+    conflicts: list[str] = []
+    for row in sorted(rows, key=_row_order):
+        bound = _num(row.get("optimality_bound"))
+        if bound is None:
+            continue
+        src = row.get("_source_dir") or "?"
+        beyond = bound > best if minimize else bound < best
+        if beyond and not _same(bound, best):
+            conflicts.append(f"{src} reports a bound of {_fmt_value(bound)}")
+            continue
+        valid.append((bound, src))
+
+    # Proof: the first submission whose bound meets the best value. A curated
+    # optimal reference was proven before any submission, unless the reference
+    # file is itself a submission's result (then that submission keeps the proof).
+    provers = [src for bound, src in valid if _same(bound, best)]
+    proved_by, proof = "", ""
+    prev_prover = prev.get("proved_by") or REFERENCE
+    if ref_optimal and not from_submission and prev_prover == REFERENCE:
+        proved_by = REFERENCE
+    elif provers:
+        proved_by = provers[0]
+        proof = "solution" if any(c["source"] == proved_by for c in at_best) else "bound"
+    elif ref_optimal:
+        proved_by = REFERENCE
+
+    if proved_by:
+        bound_value, bound_source = best, proved_by
+    elif valid:
+        bound_value = (max if minimize else min)(b for b, _ in valid)
+        bound_source = next(src for b, src in valid if _same(b, bound_value))
+    else:
+        bound_value, bound_source = None, ""
+
+    out = {
+        "faster": faster,
+        "proved_by": proved_by,
+        "proof": proof,
+        "bound": bound_value,
+        "bound_source": bound_source,
+        "bound_conflicts": conflicts,
+    }
+    if proved_by:
+        out["status"] = "optimal"
+    return out
+
+
+
+
 def _load_reference_map(problem_dir: Path) -> dict[str, dict]:
     return load_reference_map(problem_dir)
 
@@ -256,6 +342,7 @@ def compute_records(
                 "is_reference": False,
                 "sub_dir": src_dir,
                 "sol_path": sol_path,
+                "tts": _num(sub.get("time_to_solution")),
                 "_sort": ((sub.get("date") or "").strip() or FAR_FUTURE, src_dir),
             })
         sub_cands.sort(key=lambda c: c["_sort"])
@@ -264,6 +351,8 @@ def compute_records(
         values = ([ref_val] if ref_val is not None else []) + [c["value"] for c in sub_cands]
 
         current: dict | None = None
+        at_best: list[dict] = []
+        ref_optimal = from_submission = False
         if feasibility or not values:
             # Feasibility (or no readable numeric value): keep the reference as the
             # baseline; if there is no reference, credit the earliest feasible submission.
@@ -284,12 +373,13 @@ def compute_records(
             prev_src = (previous.get(inst) or {}).get("source")
             from_submission = prev_src not in (None, REFERENCE) and any(
                 c["source"] == prev_src for c in at_best)
-            if ref_is_best and ref_status == "optimal" and from_submission:
+            ref_optimal = ref_is_best and ref_status == "optimal"
+            if ref_optimal and from_submission:
                 # Earliest submission at the value (by Date), like every other row. The
                 # value is proven optimal even if that submission did not assert it.
                 current = dict(at_best[0])
                 current["status"] = "optimal"
-            elif ref_is_best and ref_status == "optimal":
+            elif ref_optimal:
                 # A curated/literature optimum is kept as the source even if a later
                 # submission reproduced the value: it is not a submission result.
                 current = {"value": ref_val, "status": "optimal", "source": "reference",
@@ -310,6 +400,11 @@ def compute_records(
         # Feasibility problems intentionally keep value-less "feasible" reference rows.
         if not feasibility and current.get("value") is None:
             continue
+
+        if not feasibility:
+            current = {**current, **_attribution(
+                current, at_best, subs.get(inst, []), minimize,
+                ref_optimal, from_submission, previous.get(inst) or {})}
 
         # The on-disk solution file is (re)written only when a submission wins and it is
         # a strict numeric improvement over what solutions/ already holds: the value of
@@ -392,6 +487,13 @@ def apply_file_copies(
             shutil.copyfile(src, target)
 
 
+def _source_link(source: str) -> str:
+    """A submission folder as a link relative to solutions/README.md."""
+    if source == REFERENCE:
+        return "reference"
+    return f"[{source}](../submissions/{source})"
+
+
 def render_section(records: dict[str, dict], feasibility: bool = False) -> str:
     """Render the marker-delimited best-known section embedded in solutions/README.md."""
     lines = [
@@ -400,7 +502,10 @@ def render_section(records: dict[str, dict], feasibility: bool = False) -> str:
         "",
         "> Auto-generated — the best-known value for each instance and the first source",
         "> (a submission directory, or `reference` for a curated reference solution)",
-        "> that reached it.",
+        "> that reached it. **Faster**: later submissions that reached it with a lower",
+        "> reported time to solution. **Proved by**: the first source whose optimality",
+        "> bound proves it optimal; *(bound)* marks a proof by a reported bound alone.",
+        "> **Bound**: the tightest reported optimality bound. Bounds are not checked.",
     ]
     if feasibility:
         lines += [
@@ -410,20 +515,21 @@ def render_section(records: dict[str, dict], feasibility: bool = False) -> str:
         ]
     lines += [
         "",
-        "| Instance | Best Known | Status | Source | Date |",
-        "| :------- | ---------: | :----- | :----- | :--- |",
+        "| Instance | Best Known | Status | Source | Date | Faster | Proved by | Bound |",
+        "| :------- | ---------: | :----- | :----- | :--- | :----- | :-------- | ----: |",
     ]
     for inst in sorted(records):
         rec = records[inst]
         status = STATUS_LABEL.get(rec["status"], rec["status"])
-        if rec["is_reference"]:
-            source = "reference"
-        else:
-            # Link to the submission directory (relative to solutions/README.md).
-            source = f"[{rec['source']}](../submissions/{rec['source']})"
+        source = _source_link(REFERENCE if rec["is_reference"] else rec["source"])
         date = rec["date"] or "—"
         value = "feasible" if rec["value"] is None else _fmt_value(rec["value"])
-        lines.append(f"| {inst} | {value} | {status} | {source} | {date} |")
+        faster = ", ".join(_source_link(f) for f in rec.get("faster") or ()) or "—"
+        proved = _source_link(rec["proved_by"]) if rec.get("proved_by") else "—"
+        if rec.get("proof") == "bound":
+            proved += " *(bound)*"
+        bound = "—" if rec.get("bound") is None else _fmt_value(rec["bound"])
+        lines.append(f"| {inst} | {value} | {status} | {source} | {date} | {faster} | {proved} | {bound} |")
     lines += ["", BKV_END]
     return "\n".join(lines)
 
@@ -505,6 +611,12 @@ def process_problem(problem_dir: Path, do_write: bool, changes: list[str]) -> bo
         return False
 
     changed = False
+
+    for inst in sorted(records):
+        for conflict in records[inst].get("bound_conflicts", ()):
+            best = _fmt_value(records[inst]["value"])
+            print(f"WARNING: {problem_dir.name}/{inst}: {conflict}, beyond the best-known "
+                  f"value {best}; the bound is ignored.", file=sys.stderr)
 
     # 1) Copy newly-attributed submission solution files into solutions/.
     before = len(changes)
