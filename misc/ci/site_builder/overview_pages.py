@@ -1026,7 +1026,7 @@ _PERF_CHARTS = [
     ("cactus", "cactus-body", "has_cactus", "Runtime to reach best-known objective",
      "Sorted instances vs total runtime. A point (x, y) means x instances were solved within y seconds. Solid line + filled circle = proven exact; dashed line + open diamond = heuristic. Lower-right is better."),
     ("tts", "tts-body", "has_tts", "Time-to-solution (TTS) to reach best-known objective",
-     "Same as the runtime cactus but uses the reported Time-to-Solution rather than total runtime. Solid = exact, dashed = heuristic."),
+     "Same as the runtime cactus but uses the reported Time-to-Solution rather than total runtime. Where a submission reported no Time-to-Solution, its total runtime stands in (faded markers with a dotted outline); total runtime is at least the Time-to-Solution, so these points can only be too slow. Solid = exact, dashed = heuristic."),
     ("profile", "profile-body", "has_profile", "Solution quality (performance profile)",
      "Share of instances each group brings within a given optimality gap of the best-known objective. Higher is better; the value at “best” is the share solved exactly."),
     ("scaling", "scaling-body", "has_scaling", "Runtime scaling with instance size",
