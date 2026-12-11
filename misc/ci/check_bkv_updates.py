@@ -24,6 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from site_builder import config
+from site_builder.records import load_records
 from site_builder.solutions import load_reference_map
 
 ROOT_RE = re.compile(r"^([0-9]{2}-[^/]+/submissions/[^/]+)/")
@@ -137,8 +138,11 @@ def main(argv: list[str] | None = None) -> int:
         problem_id = problem_name.split("-", 1)[0]
         minimize = config.PROBLEM_META.get(problem_id, {}).get("minimize", True)
 
+        # The current best-known values come from the records table; the reference
+        # solutions cover instances that are not recorded yet.
+        records = load_records(problem_dir)
         ref_map = _load_reference_map(problem_dir)
-        if not ref_map:
+        if not ref_map and not records:
             continue
 
         improvements: list[tuple[str, float, float, str]] = []
@@ -148,8 +152,8 @@ def main(argv: list[str] | None = None) -> int:
             if not instance:
                 continue
 
-            ref_entry = ref_map.get(instance) or {}
-            ref_value = ref_entry.get("value")
+            recorded = (records.get(instance) or {}).get("value")
+            ref_value = recorded if recorded is not None else (ref_map.get(instance) or {}).get("value")
             if not isinstance(ref_value, (int, float)):
                 continue
 

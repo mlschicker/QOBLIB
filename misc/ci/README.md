@@ -88,9 +88,17 @@ Replays every submission in release-date order, combines it with the curated
 reference solutions, and writes one best-known value per instance:
 
 - copies an improving submission solution into `NN-problem/solutions/` (one file
-  per instance), and
-- regenerates the attributed table inside each `solutions/README.md` between the
-  `<!-- BKV:START … -->` / `<!-- BKV:END -->` markers.
+  per instance),
+- writes `solutions/records.csv`, the machine-readable records table
+  (`instance,value,status,source,date`; `source` is the credited submission
+  folder or `reference`), and
+- renders the attributed table inside each `solutions/README.md` between the
+  `<!-- BKV:START … -->` / `<!-- BKV:END -->` markers from the same records.
+
+`records.csv` is what other code reads for the current best-known values
+(`site_builder/records.py`), including the updater itself on its next run and
+`check_bkv_updates.py`. Nothing parses the README table or the solution files to
+find out who holds a record. Running the updater twice in a row changes nothing.
 
 Every problem class is handled; the format-aware objective readers live in
 [`site_builder/solutions.py`](site_builder/solutions.py). Preview locally with
