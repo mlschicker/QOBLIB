@@ -26,11 +26,12 @@ Given instance and solution files, this checker:
 
 1. **Parses** JSON-formatted instance and solution files.
 2. **Validates** each permutation matrix (ensures valid permutation of {1, ..., n}).
-3. **Verifies** that weights are non-negative and sum to the scale factor (always exact).
-4. **Reconstructs** the doubly stochastic matrix from the weighted permutation matrices.
-5. **Measures** the reconstruction error as the normalised squared Frobenius norm.
-6. **Accepts** the solution if the error is within the specified tolerance (default: 0, i.e. exact match).
-7. **Reports** the number of permutation matrices used (k value) and the error metric.
+3. **Verifies** that weights are non-negative integers that sum exactly to the scale factor.
+4. **Reconstructs** the doubly stochastic matrix from the weighted permutation matrices, in exact integer arithmetic.
+5. **Accepts** the solution if the reconstruction equals the target exactly (default), or, with `--tolerance`, if the reconstruction error is within the tolerance.
+6. **Reports** the number of permutation matrices used (k value) and, with `--tolerance`, the error metric.
+
+Weights are integers on the instance's scale. A float literal with an integral value (`398.0`) counts as an integer. Fractional weights are rejected unless `--allow-float-weights` is given (opt-in, see below).
 
 This program does **not** check for optimality.
 
@@ -138,12 +139,13 @@ cargo build --release
 ### Command
 
 ```bash
-./target/release/check_birkhoff [--tolerance <t>] <instance-file> <solution-file>
+./target/release/check_birkhoff [--tolerance <t>] [--allow-float-weights] <instance-file> <solution-file>
 ```
 
 ### Arguments
 
 * `--tolerance <t>`: Optional. Maximum allowed normalised squared Frobenius error (default: `0`, meaning an exact reconstruction is required). Use a small positive value such as `1e-6` to accept approximate solutions.
+* `--allow-float-weights`: Optional, opt-in. Also accept fractional weights. They are checked in floating point: the weight sum may differ from the scale by a relative `1e-6`, and in exact mode each reconstructed entry may differ from the target by rounding of at most `1e-9 · scale`. Without this flag (the default, and what the submission CI uses) every weight must be an integer.
 * `instance-file`: Path to the JSON file containing instance data
 * `solution-file`: Path to the JSON file containing solution data
 
@@ -189,13 +191,13 @@ For each solution, the checker reports:
 ### Validation Checks
 
 1. **Permutation validity**: Each permutation must contain each number from 1 to n exactly once
-2. **Weight sum**: All weights must sum exactly to the scale factor (always enforced, regardless of `--tolerance`)
-3. **Matrix reconstruction**: The normalised squared Frobenius error between the reconstruction and the target must not exceed the tolerance (0 by default → exact match required)
+2. **Weights**: Non-negative integers that sum exactly to the scale factor (always enforced, regardless of `--tolerance`). Fractional weights only with `--allow-float-weights`.
+3. **Matrix reconstruction**: Exact equality with the target by default; with `--tolerance`, the normalised squared Frobenius error must not exceed the tolerance.
 
 ## Exit Codes
 
 - **0** (`VALID`): All solutions pass verification
-- **21** (`INFEASIBLE`): One or more solutions fail verification (weight sum wrong, invalid permutation, or error exceeds tolerance)
+- **21** (`INFEASIBLE`): One or more solutions fail verification (weight sum wrong, fractional or negative weight, invalid permutation, or reconstruction not exact / error exceeds tolerance)
 - **10** (`INVALID_FILE`): Solution file cannot be parsed
 - **2** (`USAGE`): Bad arguments or unreadable instance file
 
