@@ -3,29 +3,32 @@
 
 > Auto-generated — the best-known value for each instance and the first source
 > (a submission directory, or `reference` for a curated reference solution)
-> that reached it.
+> that reached it. **Faster**: later submissions that reached it with a lower
+> reported time to solution. **Proved by**: the first source whose optimality
+> bound proves it optimal; *(bound)* marks a proof by a reported bound alone.
+> **Bound**: the tightest reported optimality bound. Bounds are not checked.
 
-| Instance | Best Known | Status | Source | Date |
-| :------- | ---------: | :----- | :----- | :--- |
-| network05 | 65500 | optimal | reference | — |
-| network06 | 101000 | optimal | reference | — |
-| network07 | 142400 | optimal | reference | — |
-| network08 | 170231 | optimal | reference | — |
-| network09 | 196750 | optimal | reference | — |
-| network10 | 210800 | optimal | reference | — |
-| network11 | 238334 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 |
-| network12 | 276474 | best known | reference | — |
-| network13 | 300620 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 |
-| network14 | 343091 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 |
-| network15 | 370870 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 |
-| network16 | 397908 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 |
-| network17 | 437000 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 |
-| network18 | 473375 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 |
-| network19 | 492924 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 |
-| network20 | 528528 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 |
-| network21 | 569273 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 |
-| network22 | 618135 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 |
-| network23 | 659369 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 |
-| network24 | 663688 | best known | reference | — |
+| Instance | Best Known | Status | Source | Date | Faster | Proved by | Bound |
+| :------- | ---------: | :----- | :----- | :--- | :----- | :-------- | ----: |
+| network05 | 65500 | optimal | reference | — | [20250102_MIP_Schicker](../submissions/20250102_MIP_Schicker) | reference | 65500 |
+| network06 | 101000 | optimal | reference | — | [20250102_MIP_Schicker](../submissions/20250102_MIP_Schicker) | reference | 101000 |
+| network07 | 142400 | optimal | reference | — | [20250102_MIP_Schicker](../submissions/20250102_MIP_Schicker) | reference | 142400 |
+| network08 | 170231 | optimal | reference | — | [20250102_MIP_Schicker](../submissions/20250102_MIP_Schicker), [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | reference | 170231 |
+| network09 | 196750 | optimal | reference | — | [20250102_MIP_Schicker](../submissions/20250102_MIP_Schicker), [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | reference | 196750 |
+| network10 | 210800 | optimal | reference | — | [20250102_MIP_Schicker](../submissions/20250102_MIP_Schicker), [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | reference | 210800 |
+| network11 | 238334 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 | — | — | 210366.190725 |
+| network12 | 276474 | best known | reference | — | — | — | 234765 |
+| network13 | 300620 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 | — | — | 248974.0987588 |
+| network14 | 343091 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 | — | — | 276522 |
+| network15 | 370870 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 | — | — | 294374.2750733 |
+| network16 | 397908 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 | — | — | 302575.2088978 |
+| network17 | 437000 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 | — | — | 280281 |
+| network18 | 473375 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 | — | — | 336326 |
+| network19 | 492924 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 | — | — | 337091 |
+| network20 | 528528 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 | — | — | 351740 |
+| network21 | 569273 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 | — | — | 353739.0505284 |
+| network22 | 618135 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 | — | — | 192877 |
+| network23 | 659369 | best known | [20260818_ParallelTempering_Gupta](../submissions/20260818_ParallelTempering_Gupta) | 2026-08-18 | — | — | 349579 |
+| network24 | 663688 | best known | reference | — | — | — | 224386 |
 
 <!-- BKV:END -->

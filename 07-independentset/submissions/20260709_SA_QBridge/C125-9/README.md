@@ -32,11 +32,11 @@ This directory contains the submission for the problem **C125-9**.
 | ====== |  |
 | Hardware Specifications | Apple M5 Max (arm64, 64GB), numpy CPU backend; identical algorithm runs on CuPy/RTX 5090 |
 | ====== |  |
-| Total Runtime | 21.1 |
-| Time to Solution | 21.1 |
-| CPU Runtime | 21.1 |
+| Total Runtime | 21.2 |
+| Time to Solution | 7.1 |
+| CPU Runtime | 21.2 |
 | GPU Runtime | N/A |
 | QPU Runtime | N/A |
 | Other HW Runtime | N/A |
 | ====== |  |
-| Remarks | Independent set sizes over seeds [42, 43, 44, 45, 46]: [34, 34, 34, 34, 34] (proven optimum 34). Feasibility guaranteed by deterministic repair postprocessing. Quantum-inspired GPU-parallel SA (flip moves on the penalty QUBO). |
+| Remarks | Independent set sizes over seeds [42, 43, 44, 45, 46]: [34, 34, 34, 34, 34] (proven optimum 34). Feasibility guaranteed by deterministic repair postprocessing. Quantum-inspired GPU-parallel SA (flip moves). |

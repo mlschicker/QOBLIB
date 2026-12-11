@@ -1,8 +1,10 @@
 # Submission for sloane_1dc_128
-This directory contains the submission for the problem **sloane_1dc_128**
+
+This directory contains the submission for the problem **sloane_1dc_128**.
+
 | Field | Value 1 |
 | --- | --- |
-| Problem | `sloane_1dc_128` |
+| Problem | sloane_1dc_128 |
 | Submitter | David Bucher |
 | Affiliation | Aqarios GmbH |
 | Date | 2026-07-11 |

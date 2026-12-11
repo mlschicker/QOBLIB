@@ -3,36 +3,39 @@
 
 > Auto-generated — the best-known value for each instance and the first source
 > (a submission directory, or `reference` for a curated reference solution)
-> that reached it.
+> that reached it. **Faster**: later submissions that reached it with a lower
+> reported time to solution. **Proved by**: the first source whose optimality
+> bound proves it optimal; *(bound)* marks a proof by a reported bound alone.
+> **Bound**: the tightest reported optimality bound. Bounds are not checked.
 
-| Instance | Best Known | Status | Source | Date |
-| :------- | ---------: | :----- | :----- | :--- |
-| topology_1000000_16 | 6 | best known | reference | — |
-| topology_1000000_32 | 5 | best known | reference | — |
-| topology_100000_8 | 7 | best known | reference | — |
-| topology_1024_4 | 7 | best known | reference | — |
-| topology_15_3 | 3 | optimal | reference | — |
-| topology_15_4 | 2 | optimal | reference | — |
-| topology_1726_30 | 3 | optimal | [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | 2026-11-02 |
-| topology_20_3 | 3 | optimal | reference | — |
-| topology_20_4 | 3 | optimal | reference | — |
-| topology_20_5 | 2 | optimal | reference | — |
-| topology_25_3 | 4 | optimal | reference | — |
-| topology_25_4 | 3 | optimal | reference | — |
-| topology_25_5 | 3 | optimal | reference | — |
-| topology_25_6 | 2 | optimal | reference | — |
-| topology_30_4 | 3 | optimal | reference | — |
-| topology_30_5 | 3 | optimal | reference | — |
-| topology_30_6 | 2 | optimal | [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | 2026-11-02 |
-| topology_35_5 | 3 | optimal | [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | 2026-11-02 |
-| topology_35_6 | 3 | best known | [20241206_MIP-Seidel-Linear_Schicker](../submissions/20241206_MIP-Seidel-Linear_Schicker) | 2024-12-06 |
-| topology_40_6 | 3 | optimal | reference | — |
-| topology_4855_15 | 4 | best known | reference | — |
-| topology_50_4 | 4 | best known | [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | 2026-11-02 |
-| topology_512_4 | 6 | best known | reference | — |
-| topology_512_6 | 5 | best known | [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | 2026-11-02 |
-| topology_65536_6 | 9 | best known | reference | — |
-| topology_9344_6 | 7 | best known | reference | — |
+| Instance | Best Known | Status | Source | Date | Faster | Proved by | Bound |
+| :------- | ---------: | :----- | :----- | :--- | :----- | :-------- | ----: |
+| topology_1000000_16 | 6 | best known | reference | — | — | — | — |
+| topology_1000000_32 | 5 | best known | reference | — | — | — | — |
+| topology_100000_8 | 7 | best known | reference | — | — | — | — |
+| topology_1024_4 | 7 | best known | reference | — | — | — | 6 |
+| topology_15_3 | 3 | optimal | reference | — | [20241206_MIP-Flow_Schicker](../submissions/20241206_MIP-Flow_Schicker), [20241206_MIP-Seidel-Linear_Schicker](../submissions/20241206_MIP-Seidel-Linear_Schicker), [20241206_MIP-Seidel-Quadratic_Schicker](../submissions/20241206_MIP-Seidel-Quadratic_Schicker), [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | reference | 3 |
+| topology_15_4 | 2 | optimal | reference | — | [20241206_MIP-Flow_Schicker](../submissions/20241206_MIP-Flow_Schicker), [20241206_MIP-Seidel-Linear_Schicker](../submissions/20241206_MIP-Seidel-Linear_Schicker), [20241206_MIP-Seidel-Quadratic_Schicker](../submissions/20241206_MIP-Seidel-Quadratic_Schicker), [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | reference | 2 |
+| topology_1726_30 | 3 | optimal | [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | 2026-11-02 | — | [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | 3 |
+| topology_20_3 | 3 | optimal | reference | — | [20241206_MIP-Flow_Schicker](../submissions/20241206_MIP-Flow_Schicker), [20241206_MIP-Seidel-Linear_Schicker](../submissions/20241206_MIP-Seidel-Linear_Schicker), [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | reference | 3 |
+| topology_20_4 | 3 | optimal | reference | — | [20241206_MIP-Flow_Schicker](../submissions/20241206_MIP-Flow_Schicker), [20241206_MIP-Seidel-Linear_Schicker](../submissions/20241206_MIP-Seidel-Linear_Schicker), [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | reference | 3 |
+| topology_20_5 | 2 | optimal | reference | — | [20241206_MIP-Flow_Schicker](../submissions/20241206_MIP-Flow_Schicker), [20241206_MIP-Seidel-Linear_Schicker](../submissions/20241206_MIP-Seidel-Linear_Schicker), [20241206_MIP-Seidel-Quadratic_Schicker](../submissions/20241206_MIP-Seidel-Quadratic_Schicker), [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | reference | 2 |
+| topology_25_3 | 4 | optimal | reference | — | [20241206_MIP-Flow_Schicker](../submissions/20241206_MIP-Flow_Schicker), [20241206_MIP-Seidel-Linear_Schicker](../submissions/20241206_MIP-Seidel-Linear_Schicker), [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | reference | 4 |
+| topology_25_4 | 3 | optimal | reference | — | [20241206_MIP-Seidel-Linear_Schicker](../submissions/20241206_MIP-Seidel-Linear_Schicker), [20241206_MIP-Seidel-Quadratic_Schicker](../submissions/20241206_MIP-Seidel-Quadratic_Schicker), [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | reference | 3 |
+| topology_25_5 | 3 | optimal | reference | — | [20241206_MIP-Flow_Schicker](../submissions/20241206_MIP-Flow_Schicker), [20241206_MIP-Seidel-Linear_Schicker](../submissions/20241206_MIP-Seidel-Linear_Schicker), [20241206_MIP-Seidel-Quadratic_Schicker](../submissions/20241206_MIP-Seidel-Quadratic_Schicker), [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | reference | 3 |
+| topology_25_6 | 2 | optimal | reference | — | [20241206_MIP-Flow_Schicker](../submissions/20241206_MIP-Flow_Schicker), [20241206_MIP-Seidel-Linear_Schicker](../submissions/20241206_MIP-Seidel-Linear_Schicker), [20241206_MIP-Seidel-Quadratic_Schicker](../submissions/20241206_MIP-Seidel-Quadratic_Schicker), [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | reference | 2 |
+| topology_30_4 | 3 | optimal | reference | — | [20241206_MIP-Seidel-Linear_Schicker](../submissions/20241206_MIP-Seidel-Linear_Schicker), [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | reference | 3 |
+| topology_30_5 | 3 | optimal | reference | — | [20241206_MIP-Seidel-Linear_Schicker](../submissions/20241206_MIP-Seidel-Linear_Schicker), [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | reference | 3 |
+| topology_30_6 | 2 | optimal | [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | 2026-11-02 | — | [20241206_MIP-Flow_Schicker](../submissions/20241206_MIP-Flow_Schicker) *(bound)* | 2 |
+| topology_35_5 | 3 | optimal | [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | 2026-11-02 | — | [20241206_MIP-Seidel-Linear_Schicker](../submissions/20241206_MIP-Seidel-Linear_Schicker) *(bound)* | 3 |
+| topology_35_6 | 3 | best known | [20241206_MIP-Seidel-Linear_Schicker](../submissions/20241206_MIP-Seidel-Linear_Schicker) | 2024-12-06 | [20241206_MIP-Seidel-Quadratic_Schicker](../submissions/20241206_MIP-Seidel-Quadratic_Schicker), [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | — | 2 |
+| topology_40_6 | 3 | optimal | reference | — | [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | reference | 3 |
+| topology_4855_15 | 4 | optimal | reference | — | — | [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) *(bound)* | 4 |
+| topology_50_4 | 4 | best known | [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | 2026-11-02 | — | — | 3 |
+| topology_512_4 | 6 | optimal | reference | — | — | [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) *(bound)* | 6 |
+| topology_512_6 | 5 | best known | [20261102_EdgeSwitchSA_Canli](../submissions/20261102_EdgeSwitchSA_Canli) | 2026-11-02 | — | — | 4 |
+| topology_65536_6 | 9 | best known | reference | — | — | — | — |
+| topology_9344_6 | 7 | best known | reference | — | — | — | 6 |
 
 <!-- BKV:END -->
 

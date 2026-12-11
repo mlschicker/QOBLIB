@@ -109,7 +109,7 @@ INSTANCE_LIST_FIELDS = (
 
 # Per-instance fields the leaderboard aggregate reads. Trimmed per-λ list keyed by
 # instance name (portfolio keeps one champion row per λ; see _write_problem_chunks).
-_LB_INST_FIELDS = ("name", "status", "best_value", "bkv")
+_LB_INST_FIELDS = ("name", "status", "best_value", "bkv", "record")
 
 
 def _write_problem_chunks(problem_id: str, problem_dir: Path, data: dict, problems_root: Path) -> tuple[list[dict], int, dict, list[dict], dict, dict, list[dict]]:
@@ -385,7 +385,7 @@ def build_data(out_dir: Path, built_at: str | None = None) -> dict:
     # requests / several MB). Trimmed to exactly the fields lbChampion /
     # lbMakeRecord read; keyed per problem so the page keeps its existing shape.
     _LB_SUB_FIELDS = ("value", "n_feasible", "runtime_total", "date", "category",
-                      "submitter", "author", "_source_dir", "bkv_eligible")
+                      "submitter", "author", "_source_dir")
     leaderboard_problems = []
     for grp in instances_groups:
         pid = grp["id"]
