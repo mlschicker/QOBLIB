@@ -24,6 +24,26 @@ The checker verifies directory structure, CSV format consistency, and can option
 
 The same checker runs automatically on every pull request and posts its result as a comment; a red run blocks the merge until it is fixed.
 
+### What the checker requires of the submission folder
+
+Run the checker once with `--generate-readme` before you open the pull request: it writes the `README.md` of every instance directory from the summary CSV.
+
+```bash
+uv run --project misc qoblib-check-submission <problem>/submissions/<name> --generate-readme
+```
+
+The checker fails a new submission when one of these points is not met:
+
+- The `README.md` at the submission root has an `## AI disclosure` section that starts with `none`, `assisted`, or `generated` (see [AI Policy](AI_POLICY.md)).
+- Every instance directory has a `README.md`.
+- `Submitter`, `Affiliation`, `Date`, `Algorithm Type`, `Paradigm`, `# Runs`, `Hardware Specifications`, and `Total Runtime` are filled in.
+- A stochastic algorithm reports at least 5 runs.
+- `# Feasible Runs` does not exceed `# Runs`, and `# Successful Runs` does not exceed `# Feasible Runs`.
+- `Time to Solution` does not exceed `Total Runtime` (both are averages over all runs).
+- `Date` is not in the future.
+
+It warns, and leaves the decision to the reviewer, when the `Reference` is missing or not a link, when `Time to Solution` is not reported, or when an instance `README.md` no longer matches its summary CSV.
+
 ### What is required of a solution
 
 The per-problem checkers report a fact about your solution file, and the pipeline
