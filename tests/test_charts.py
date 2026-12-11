@@ -53,6 +53,8 @@ class TestFormatters(unittest.TestCase):
         cases = [
             (0, "0"),
             (0.5, "0.5"),
+            (0.001, "0.001"),     # not "0": that is the zero row
+            (0.0042, "0.004"),
             (5, "5"),
             (12.34, "12.3"),
             (1500, "1,500"),
@@ -255,6 +257,38 @@ class TestBuildProblemCharts(unittest.TestCase):
         self.assertIsNotNone(payload)
         self.assertFalse(payload["has_profile"])
         self.assertTrue(payload["has_cactus"])
+
+
+class ZeroRowTests(unittest.TestCase):
+    """Times of exactly 0 sit on their own row below the log axis."""
+
+    @staticmethod
+    def _series(times):
+        return [{"key": "g", "name": "G", "color": "#000",
+                 "tts": [{"rt": t, "exact": True, "inst": f"i{n}"} for n, t in enumerate(times)]}]
+
+    @staticmethod
+    def _cys(svg):
+        import re
+        return [float(y) for y in re.findall(r'<circle cx="[^"]+" cy="([^"]+)"', svg)]
+
+    def test_zero_goes_on_the_zero_row(self):
+        w, h = 720, 300
+        svg = charts._tts_svg(self._series([0, 0.01, 2]), (w, h))
+        self.assertIn("own row, below the log scale</title>0</text>", svg)
+        self.assertIn("separate row below the log scale", svg)
+        cy = self._cys(svg)
+        self.assertEqual(cy[0], h - 44 - 10)                 # the zero row
+        self.assertTrue(all(c < h - 44 - 34 for c in cy[1:]))  # positive times above it
+
+    def test_no_zero_row_without_zeros(self):
+        svg = charts._tts_svg(self._series([0.01, 2]), (720, 300))
+        self.assertNotIn("own row, below the log scale", svg)
+        self.assertNotIn("below the log scale", svg)
+
+    def test_only_zeros(self):
+        svg = charts._tts_svg(self._series([0, 0]), (720, 300))
+        self.assertEqual(set(self._cys(svg)), {300 - 44 - 10})
 
 
 if __name__ == "__main__":
