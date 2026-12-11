@@ -1,6 +1,6 @@
 # Submission for ms_07_200_500
 
-This directory contains the submission for the problem ms_07_200_500.
+This directory contains the submission for the problem **ms_07_200_500**.
 
 | Field | Value 1 |
 | --- | --- |

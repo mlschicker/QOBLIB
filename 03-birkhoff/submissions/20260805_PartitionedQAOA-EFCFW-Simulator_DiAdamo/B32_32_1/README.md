@@ -26,8 +26,8 @@ This directory contains the submission for the problem **B32_32_1**.
 | Algorithm Type | Stochastic |
 | Paradigm | Quantum Simulator |
 | # Runs | 5 |
-| # Feasible Runs | 5 |
-| # Successful Runs | 5 |
+| # Feasible Runs | 0 |
+| # Successful Runs | 0 |
 | Success Threshold | 1e-5 |
 | ====== |  |
 | Hardware Specifications | Qoro Cloud Simulator / MPS |
@@ -39,4 +39,4 @@ This directory contains the submission for the problem **B32_32_1**.
 | QPU Runtime | N/A |
 | Other HW Runtime | 1639.22 |
 | ====== |  |
-| Remarks | Partitioned QAOA via Divi with edge-swap local refinement and beam-search aggregation. Other HW Runtime corresponds to Qoro Cloud Simulator / MPS execution time. Joint work by E.ON and Qoro Quantum. |
+| Remarks | Partitioned QAOA via Divi with edge-swap local refinement and beam-search aggregation. Other HW Runtime corresponds to Qoro Cloud Simulator / MPS execution time. Joint work by E.ON and Qoro Quantum. [QOBLIB maintainers, 2026-12-11: # Feasible Runs and # Successful Runs set to 0 because the solution file does not reconstruct the target matrix exactly.] |
