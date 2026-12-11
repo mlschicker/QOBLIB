@@ -16,12 +16,13 @@ generate_readmes.py: write every instance README.md from its summary CSV.
 
 An instance directory ``<instance>/`` of a submission holds
 ``<instance>_summary.csv``. Its ``README.md`` is generated from that CSV and
-overwritten completely, so it never drifts from the data. Free text about a
-submission belongs in the README.md at the submission root, which this script
-never touches.
+overwritten completely. Free text about a submission belongs in the README.md at
+the submission root, which this script never touches.
 
-The update-bkv workflow runs this on ``main`` after every merge that touches a
-submission and commits the result.
+Submitters run this before opening a pull request, so reviewers can read and
+comment on the README. The checker fails a submission whose instance README.md
+differs from what this script writes (rules ``instance-readme`` and
+``readme-stale``), so the README in a pull request always matches the CSV.
 
 Usage:
   qoblib-generate-readmes [--root .] [--check] [submission_root ...]
@@ -33,14 +34,12 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import csv
-import io
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from check_submission import render_readme  # noqa: E402
+from check_submission import expected_readme, is_readme_instance_dir  # noqa: E402
 
 SUMMARY_SUFFIX = "_summary.csv"
 
@@ -55,20 +54,8 @@ def instance_dirs(submission_root: Path) -> list[Path]:
     The submission root itself is never an instance directory: its README.md is
     written by the submitter.
     """
-    found = []
-    for summary in sorted(submission_root.rglob("*" + SUMMARY_SUFFIX)):
-        inst_dir = summary.parent
-        if (summary.is_file() and inst_dir != submission_root
-                and summary.name == inst_dir.name + SUMMARY_SUFFIX):
-            found.append(inst_dir)
-    return found
-
-
-def expected_readme(inst_dir: Path) -> str | None:
-    """The README.md text for ``inst_dir``; None if its CSV has no data row."""
-    text = (inst_dir / (inst_dir.name + SUMMARY_SUFFIX)).read_text(encoding="utf-8-sig")
-    rows = list(csv.DictReader(io.StringIO(text)))
-    return render_readme(inst_dir.name, rows) if rows else None
+    dirs = {summary.parent for summary in submission_root.rglob("*" + SUMMARY_SUFFIX)}
+    return sorted(d for d in dirs if is_readme_instance_dir(submission_root, d))
 
 
 def generate(roots: list[Path], write: bool) -> list[Path]:

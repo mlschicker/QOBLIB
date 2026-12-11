@@ -31,6 +31,7 @@ from check_submission import (  # noqa: E402
     POLICY_RULES,
     REQUIRED_COLUMNS,
     InstanceReport,
+    check_instance_readme,
     check_root_policy,
     check_row_policy,
     load_ai_policy_exempt,
@@ -619,6 +620,53 @@ class TestRowPolicy(unittest.TestCase):
         self.assertEqual(_rules(gap, "warning"), ["bound-claim"])
         self.assertIn("reports a bound of 12", gap.warnings[0])
         self.assertEqual(_row_findings(**{"Optimality Bound": "N/A"}).rule_hits, [])
+
+
+class TestInstanceReadme(unittest.TestCase):
+    def _setup(self, d: str):
+        root = Path(d) / "08-network" / "submissions" / "20260101_X_Doe"
+        inst = root / "inst"
+        inst.mkdir(parents=True)
+        rows = [_policy_row()]
+        with (inst / "inst_summary.csv").open("w", newline="", encoding="utf-8") as fh:
+            writer = csv.DictWriter(fh, fieldnames=REQUIRED_COLUMNS)
+            writer.writeheader()
+            writer.writerows(rows)
+        return root, inst, rows
+
+    def test_missing_readme_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            root, inst, _ = self._setup(d)
+            r = _report()
+            check_instance_readme(root, inst, r)
+        self.assertFalse(r.ok)
+        self.assertEqual(_rules(r, "error"), ["instance-readme"])
+        self.assertIn("qoblib-generate-readmes", r.messages[0])
+
+    def test_generated_readme_passes(self):
+        with tempfile.TemporaryDirectory() as d:
+            root, inst, rows = self._setup(d)
+            (inst / "README.md").write_text(render_readme("inst", rows), encoding="utf-8")
+            r = _report()
+            check_instance_readme(root, inst, r)
+        self.assertEqual(r.rule_hits, [])
+
+    def test_any_edit_fails(self):
+        for edit in (lambda t: t.replace("| 12.5 |", "| 12.4 |"),   # stale value
+                     lambda t: t + "\nSome notes.\n"):           # hand-written text
+            with self.subTest(), tempfile.TemporaryDirectory() as d:
+                root, inst, rows = self._setup(d)
+                (inst / "README.md").write_text(edit(render_readme("inst", rows)), encoding="utf-8")
+                r = _report()
+                check_instance_readme(root, inst, r)
+                self.assertEqual(_rules(r, "error"), ["readme-stale"])
+
+    def test_submission_root_is_not_an_instance(self):
+        with tempfile.TemporaryDirectory() as d:
+            root, _, _ = self._setup(d)
+            r = _report()
+            check_instance_readme(root, root, r)
+        self.assertEqual(r.rule_hits, [])
 
 
 class TestReportWithRoot(unittest.TestCase):

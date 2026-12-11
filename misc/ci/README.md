@@ -12,7 +12,7 @@ is also directly executable.
 | `check_bkv_updates.py` — `qoblib-check-bkv` | `validate-submission.yml` | Informational best-known-value diff for a PR (warn-only). |
 | `update_bkv.py` — `qoblib-update-bkv` | `update-bkv.yml` | Recomputes best-known values, copies improving solutions, regenerates the `solutions/README.md` tables. |
 | `build_site.py` — `qoblib-build-site` | `pages.yml` | Builds the static GitHub Pages site (JSON data + static frontend copy). |
-| `generate_readmes.py` — `qoblib-generate-readmes` | `update-bkv.yml` | Writes every instance `README.md` from its summary CSV (on `main`, after each merge). |
+| `generate_readmes.py` — `qoblib-generate-readmes` | — (submitters, before a PR) | Writes every instance `README.md` from its summary CSV. |
 | `CHECKER_CONTRACT.md` | — | The exit-code contract shared by the per-problem Rust checkers and `check_submission.py`. |
 
 Run any of them via uv from the repository root:
@@ -92,6 +92,8 @@ left for the reviewer to decide. The rules live in `POLICY_RULES` in
 | Rule | Level | Requirement |
 | --- | --- | --- |
 | `ai-disclosure` | error | The README.md at the submission root has an 'AI disclosure' section that declares one of none / assisted / generated (AI_POLICY.md). |
+| `instance-readme` | error | Every instance directory has a README.md generated from its summary CSV (qoblib-generate-readmes). |
+| `readme-stale` | error | The instance README.md is exactly what qoblib-generate-readmes writes for the summary CSV: change the CSV, then regenerate; do not edit the README. |
 | `required-field` | error | Submitter, Affiliation, Date, Algorithm Type, Paradigm, # Runs, Hardware Specifications and Total Runtime are filled in. |
 | `reference` | warning | Reference links to a paper, a code repository or detailed documentation. |
 | `min-runs` | error | A stochastic algorithm reports at least 5 runs. |
@@ -108,15 +110,17 @@ before the AI policy (2026-10-13) and need no AI disclosure. That list is fixed.
 ## `generate_readmes.py`: instance READMEs
 
 The `README.md` of an instance directory (`<instance>/` holding
-`<instance>_summary.csv`) is generated from that CSV and overwritten completely,
-so it cannot drift from the data. Submitters do not write it; free text belongs in
-the README.md at the submission root, which is never touched. After every merge
-that changes a submission, `update-bkv.yml` runs the generator on `main` and
-commits the result together with the best-known records.
+`<instance>_summary.csv`) is generated from that CSV and overwritten completely.
+Submitters run the generator before opening a pull request, so the README is in
+the PR for review. The checker fails a submission whose instance README is missing
+or differs from the generated text (`instance-readme`, `readme-stale`), so what a
+reviewer reads always matches the CSV. Free text belongs in the README.md at the
+submission root, which is never touched.
 
 ```bash
-uv run --project misc qoblib-generate-readmes            # write all
-uv run --project misc qoblib-generate-readmes --check    # exit 1 if any is out of date
+uv run --project misc qoblib-generate-readmes <submission_root>   # one submission
+uv run --project misc qoblib-generate-readmes                     # all submissions
+uv run --project misc qoblib-generate-readmes --check             # exit 1 if any is out of date
 ```
 
 ## `update_bkv.py` — best-known values

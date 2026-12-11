@@ -73,6 +73,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import json
 import re
 import sys
@@ -143,6 +144,12 @@ EXIT_CODE_LABELS = {
 # AI_POLICY_EXEMPT_FILE were merged before the AI policy and need no AI disclosure.
 # ---------------------------------------------------------------------------
 POLICY_RULES: Dict[str, Tuple[str, str]] = {
+    "instance-readme": ("error",
+        "Every instance directory has a README.md generated from its summary CSV "
+        "(qoblib-generate-readmes)."),
+    "readme-stale": ("error",
+        "The instance README.md is exactly what qoblib-generate-readmes writes for the summary "
+        "CSV: change the CSV, then regenerate; do not edit the README."),
     "ai-disclosure": ("error",
         "The README.md at the submission root has an 'AI disclosure' section that declares "
         "one of none / assisted / generated (AI_POLICY.md)."),
@@ -499,6 +506,29 @@ def validate_objective_time_series(
         report.fail(f"{ts_path.name}: invalid JSON: {e}")
 
 
+def is_readme_instance_dir(submission_root: Path, inst_dir: Path) -> bool:
+    """True for ``<instance>/`` holding ``<instance>_summary.csv`` below the submission root.
+
+    Only these get a generated README.md. The submission root itself never does:
+    its README.md is written by the submitter (09-routing keeps a
+    ``campaign_summary.csv`` in a submission root).
+    """
+    return (inst_dir.resolve() != submission_root.resolve()
+            and (inst_dir / f"{inst_dir.name}{SUMMARY_CSV_SUFFIX}").is_file())
+
+
+def expected_readme(inst_dir: Path) -> Optional[str]:
+    """The README.md text generated from ``<instance>_summary.csv``; None without data rows.
+
+    This is the single definition of the generated README: ``--generate-readme``,
+    ``qoblib-generate-readmes`` and the readme rules all use it.
+    """
+    csv_path = inst_dir / f"{inst_dir.name}{SUMMARY_CSV_SUFFIX}"
+    text = csv_path.read_text(encoding="utf-8-sig")
+    rows = list(csv.DictReader(io.StringIO(text)))
+    return render_readme(inst_dir.name, rows) if rows else None
+
+
 def generate_readme_from_csv(instance: str, inst_dir: Path, rows: List[Dict[str,str]], report: InstanceReport) -> None:
     """Create/overwrite README.md with a transposed Markdown table from the CSV.
 
@@ -508,8 +538,31 @@ def generate_readme_from_csv(instance: str, inst_dir: Path, rows: List[Dict[str,
     Inserts empty table rows between selected field pairs for visual grouping.
     """
     readme_path = inst_dir / "README.md"
-    readme_path.write_text(render_readme(instance, rows), encoding="utf-8")
+    text = expected_readme(inst_dir) if (inst_dir / f"{instance}{SUMMARY_CSV_SUFFIX}").is_file() else None
+    readme_path.write_text(text if text is not None else render_readme(instance, rows), encoding="utf-8")
     report.info(f"README.md generated from CSV ({readme_path.name}).")
+
+
+def check_instance_readme(submission_root: Path, inst_dir: Path, report: InstanceReport) -> None:
+    """The instance README.md must exist and equal the generated text exactly."""
+    if not is_readme_instance_dir(submission_root, inst_dir):
+        return
+    try:
+        want = expected_readme(inst_dir)
+    except (OSError, UnicodeDecodeError, csv.Error):
+        return  # the CSV itself is reported by validate_csv
+    if want is None:
+        return
+    try:
+        where = submission_root.resolve().relative_to(Path.cwd().resolve())
+    except ValueError:
+        where = submission_root
+    fix = f"Regenerate it with: uv run --project misc qoblib-generate-readmes {where}"
+    readme = inst_dir / "README.md"
+    if not readme.is_file():
+        report.policy("instance-readme", f"README.md is missing. {fix}")
+    elif readme.read_text(encoding="utf-8", errors="replace") != want:
+        report.policy("readme-stale", f"README.md does not match the summary CSV. {fix}")
 
 
 def render_readme(instance: str, rows: List[Dict[str,str]]) -> str:
@@ -1172,6 +1225,7 @@ def validate_instance(
             report.info("README.md generated successfully.")
         except Exception as e:
             report.fail(f"Failed to generate README.md: {e}")
+    check_instance_readme(submission_root, inst_dir, report)
     if rows:
         check_row_policy(rows, report)
 
