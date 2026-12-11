@@ -7,7 +7,7 @@ This directory contains the submission for the problem **ms_07_050_003**.
 | Problem | ms_07_050_003 |
 | Submitter | Maximilian Schicker |
 | Affiliation | Zuse Institute Berlin |
-| Date | 22. Dec. 2024 |
+| Date | 2024-12-22 |
 | ====== |  |
 | Reference | See Models Directory using abs2 |
 | Best Objective Value | 2 |
@@ -26,7 +26,7 @@ This directory contains the submission for the problem **ms_07_050_003**.
 | Algorithm Type | Deterministic |
 | Paradigm | Classical |
 | # Runs | 1 |
-| # Feasible Runs | 1 |
+| # Feasible Runs | 0 |
 | # Successful Runs | 0 |
 | Success Threshold | N/A |
 | ====== |  |
@@ -39,4 +39,4 @@ This directory contains the submission for the problem **ms_07_050_003**.
 | QPU Runtime | N/A |
 | Other HW Runtime | N/A |
 | ====== |  |
-| Remarks | GPU Runtime is Time to solution (TTS) |
+| Remarks | GPU Runtime is Time to solution (TTS) [QOBLIB maintainers, 2026-12-11: # Feasible Runs set to 0 because the solution file is not feasible: its objective is 2, and a Market Split solution is feasible only at objective 0.] |

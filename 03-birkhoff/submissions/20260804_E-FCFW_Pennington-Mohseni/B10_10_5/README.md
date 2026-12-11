@@ -7,7 +7,7 @@ This directory contains the submission for the problem **B10_10_5**.
 | Problem | B10_10_5 |
 | Submitter | George Pennington (1), Naeimeh Mohseni (2) |
 | Affiliation | (1) The Hartree Centre STFC (United Kingdom), (2) E.ON Digital Technology GmbH (Germany) |
-| Date | August 4th, 2026 |
+| Date | 2026-08-04 |
 | ====== |  |
 | Reference | https://arxiv.org/pdf/2509.10657 |
 | Best Objective Value | 26 |

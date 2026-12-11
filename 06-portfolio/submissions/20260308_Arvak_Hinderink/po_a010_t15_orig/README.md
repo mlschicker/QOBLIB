@@ -7,7 +7,7 @@ This directory contains the submission for the problem **po_a010_t15_orig**.
 | Problem | po_a010_t15_orig |
 | Submitter | Daniel Hinderink |
 | Affiliation | hiq-lab |
-| Date | 8. Mar. 2026 |
+| Date | 2026-03-08 |
 | ====== |  |
 | Reference | https://arvak.io |
 | Best Objective Value | -0.007064 |
@@ -26,8 +26,8 @@ This directory contains the submission for the problem **po_a010_t15_orig**.
 | Algorithm Type | Stochastic |
 | Paradigm | Quantum Simulator |
 | # Runs | 1 |
-| # Feasible Runs | 1 |
-| # Successful Runs | 1 |
+| # Feasible Runs | 0 |
+| # Successful Runs | 0 |
 | Success Threshold | 0 |
 | ====== |  |
 | Hardware Specifications | Apple M3 Pro (statevector simulation) |

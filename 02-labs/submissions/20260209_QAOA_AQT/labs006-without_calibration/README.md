@@ -7,7 +7,7 @@ This directory contains the submission for the problem **labs006-without_calibra
 | Problem | LABS (N = 6) |
 | Submitter | Angelika Widl, Daniel Egger, Juris Ulmanis, Christoph Regner |
 | Affiliation | Math.Tec, IBM, AQT, Math.Tec |
-| Date | Nov. 17, 2025 |
+| Date | 2025-11-17 |
 | ====== |  |
 | Reference | N/A |
 | Best Objective Value | 7 |
@@ -23,7 +23,7 @@ This directory contains the submission for the problem **labs006-without_calibra
 | Coefficients Range | {1,2} |
 | ====== |  |
 | Workflow | QAOA with p = 1 (200 shots per run) |
-| Algorithm Type | stochastic |
+| Algorithm Type | Stochastic |
 | Paradigm | Quantum Hardware |
 | # Runs | 25 |
 | # Feasible Runs | 25 |
