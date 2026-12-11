@@ -26,8 +26,8 @@ This directory contains the submission for the problem **B4_4_8**.
 | Algorithm Type | Deterministic |
 | Paradigm | Classical |
 | # Runs | 1 |
-| # Feasible Runs | 1 |
-| # Successful Runs | 1 |
+| # Feasible Runs | 0 |
+| # Successful Runs | 0 |
 | Success Threshold | 1.00E-10 |
 | ====== |  |
 | Hardware Specifications | N/A |
@@ -39,4 +39,4 @@ This directory contains the submission for the problem **B4_4_8**.
 | QPU Runtime | N/A |
 | Other HW Runtime | N/A |
 | ====== |  |
-| Remarks | Decision variable breakdown: 64 (permutations), 4 (weights). Decision variables range: [0,1] (permutations), [0,1] (weights). |
+| Remarks | Decision variable breakdown: 64 (permutations), 4 (weights). Decision variables range: [0,1] (permutations), [0,1] (weights). [QOBLIB maintainers, 2026-12-11: # Feasible Runs and # Successful Runs set to 0 because the submission provides no solution file.] |
