@@ -50,27 +50,31 @@ function creditHtml(pid, credit) {
     return credit.date ? `${name} <span class="mono">${qEsc(qFmtDate(credit.date))}</span>` : name;
 }
 
-function attributionHtml(pid, inst) {
+function attributionHtml(pid, inst, minimize) {
     const rec = inst.record;
     if (!rec || !rec.found_by) return "";
     const tts = (c) => (c.time_to_solution != null
         ? ` <span style="color:var(--muted)">· TTS</span> <span class="mono">${fmtSec(Number(c.time_to_solution))}</span>`
         : "");
     const faster = (rec.faster || []).map((c) => `${creditHtml(pid, c)}${tts(c)}`).join("<br>");
-    let proved = rec.proved_by ? creditHtml(pid, rec.proved_by) : "Not proven";
-    if (rec.proof === "bound") {
-        proved += ' <span class="badge b-tag" title="Proven by a reported optimality bound alone; bounds are not checked">bound</span>';
+    let proved = '<span style="color:var(--muted)">Not proven</span>';
+    if (rec.proved_by) {
+        const sym = rec.proof === "bound"
+            ? '<span class="lb-sym lb-sym-ok" title="Proven optimal by a reported optimality bound alone; bounds are not checked">✓ᵇ</span>'
+            : '<span class="lb-sym lb-sym-ok" title="Proven optimal">✓</span>';
+        proved = `${sym} ${creditHtml(pid, rec.proved_by)}${rec.proof === "bound" ? ' <span style="color:var(--muted)">(by a reported bound alone)</span>' : ""}`;
     }
     let bound = "";
     if (!rec.proved_by && rec.bound != null) {
-        bound = `<div class="mr"><span class="mk">Best bound</span><span class="mv">${qFmtNum(rec.bound)} <span style="color:var(--muted)">reported by</span> ${creditHtml(pid, rec.bound_by)} <span style="color:var(--muted)">(not checked)</span></span></div>`;
+        const rel = minimize ? "≥" : "≤";
+        bound = `<div class="mr"><span class="mk">Bound</span><span class="mv">optimum ${rel} ${qFmtNum(rec.bound)} <span style="color:var(--muted)">reported by</span> ${creditHtml(pid, rec.bound_by)} <span style="color:var(--muted)">(not checked)</span></span></div>`;
     }
     return `
             <div class="ss-title">Best-known record</div>
             <div class="d-meta">
-                <div class="mr"><span class="mk">First found by</span><span class="mv">${creditHtml(pid, rec.found_by)}${rec.found_by.dir !== "reference" ? tts(rec.found_by) : ""}</span></div>
-                ${faster ? `<div class="mr"><span class="mk" title="${TTS_TIP}">Faster TTS</span><span class="mv">${faster}</span></div>` : ""}
-                <div class="mr"><span class="mk">Proved optimal by</span><span class="mv">${proved}</span></div>
+                <div class="mr"><span class="mk">★ First found by</span><span class="mv">${creditHtml(pid, rec.found_by)}${rec.found_by.dir !== "reference" ? tts(rec.found_by) : ""}</span></div>
+                ${faster ? `<div class="mr"><span class="mk" title="${TTS_TIP}">⚡ Faster TTS</span><span class="mv">${faster}</span></div>` : ""}
+                <div class="mr"><span class="mk">✓ Proved optimal by</span><span class="mv">${proved}</span></div>
                 ${bound}
             </div>`;
 }
@@ -84,7 +88,7 @@ function creditMarks(rec, s) {
     if ((rec.faster || []).some((c) => c.dir === dir)) out += ' <span title="Reached the best-known value with a lower time to solution (TTS) than every earlier submission">⚡</span>';
     if (rec.proved_by?.dir === dir) {
         out += rec.proof === "bound"
-            ? ' <span title="First to prove the value optimal, by a reported bound alone">✓<sub>b</sub></span>'
+            ? ' <span title="First to prove the value optimal, by a reported bound alone">✓ᵇ</span>'
             : ' <span title="First to prove the value optimal">✓</span>';
     }
     return out;
@@ -1099,7 +1103,7 @@ async function initInstancePage() {
                 ${viewInst.reference_solution_url ? `<a class="btn btn-ghost" href="${qSafeHref(viewInst.reference_solution_url)}" target="_blank" rel="noopener">Download Solution</a>` : ""}
             </div>
 
-            ${attributionHtml(p.id, viewInst)}
+            ${attributionHtml(p.id, viewInst, p.minimize !== false)}
 
             ${renderFrontier(childIdx)}
 
@@ -1152,7 +1156,7 @@ async function initInstancePage() {
                             </tbody>
                         </table>
                     </div>
-                    <div class="table-legend" style="margin:.25rem 0 .6rem;color:var(--muted)">Rank markers: 1 ▲, 2 ◆, 3 ●. ${viewInst.record ? "★ = first to reach the best-known value, ⚡ = reached it with a lower time to solution (TTS) than every earlier submission, ✓ = first to prove it optimal (✓<sub>b</sub>: by a reported bound alone; bounds are not checked)." : "★ = first submission to reach the best known/best submitted objective."}</div>
+                    <div class="table-legend" style="margin:.25rem 0 .6rem;color:var(--muted)">Rank markers: 1 ▲, 2 ◆, 3 ●. ${viewInst.record ? "★ = first to reach the best-known value, ⚡ = reached it with a lower time to solution (TTS) than every earlier submission, ✓ = first to prove it optimal (✓ᵇ: by a reported bound alone; bounds are not checked)." : "★ = first submission to reach the best known/best submitted objective."}</div>
                     `
                     : '<div class="empty-state">No submissions are available for this instance yet.</div>'
             }`;

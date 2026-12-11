@@ -431,14 +431,18 @@ class TestRenderLeaderboard(unittest.TestCase):
         }}
         problems = [{"id": "07", "name": "Independent Set", "minimize": False}]
         out = O._render_leaderboard(_shell("leaderboard.html"), problems, groups, subs)
-        out = re.sub(r"\s+", " ", out)
+        out = re.sub(r"\s*(<[^>]+>)\s*", r"\1", re.sub(r"\s+", " ", out))
         self.assertEqual(out.count("data-export-key"), 2)
         self.assertNotIn("name=g3", out)
-        self.assertIn('id=b" title="b">Bo</a> <span class="mono" title="Time to solution (TTS)', out)
-        self.assertIn('>1.5 s</span>', out)
-        self.assertIn("Fastest TTS", out)
-        self.assertIn('title="c">Cy</a> <span class="badge b-tag"', out)
-        self.assertIn('<span title="Reported by Cy; not checked">9</span>', out)
+        # Fastest submitter and its TTS are separate cells.
+        self.assertIn('id=b" title="b">Bo</a></td><td class="num"><span class="mono" title="Time to solution (TTS)', out)
+        self.assertIn('>1.5</span></td>', out)
+        self.assertIn("⚡ Fastest", out)
+        self.assertIn("TTS (s)", out)
+        # A proof by a bound alone: ✓b before the prover.
+        self.assertIn('✓ᵇ</span><a class="rlink" href="submission.html?problem=07&amp;id=c" title="c">Cy</a>', out)
+        # Maximisation: the bound is an upper bound on the optimum.
+        self.assertIn('title="Optimum ≤ 9: upper bound reported by Cy; not checked">≤&nbsp;9</span>', out)
 
     def test_fastest_is_the_first_finder_without_later_speedups(self):
         groups = [{
@@ -449,9 +453,9 @@ class TestRenderLeaderboard(unittest.TestCase):
         }]
         subs = {"07": {"g1": [{"submitter": "Ada", "value": 10.0, "n_feasible": "1", "_source_dir": "a"}]}}
         problems = [{"id": "07", "name": "Independent Set", "minimize": False}]
-        out = re.sub(r"\s+", " ", O._render_leaderboard(_shell("leaderboard.html"), problems, groups, subs))
-        self.assertIn('id=a" title="a">Ada</a> <span class="mono" title="Time to solution (TTS)', out)
-        self.assertIn(">3 s</span>", out)
+        out = re.sub(r"\s*(<[^>]+>)\s*", r"\1", re.sub(r"\s+", " ", O._render_leaderboard(_shell("leaderboard.html"), problems, groups, subs)))
+        self.assertIn('id=a" title="a">Ada</a></td><td class="num"><span class="mono" title="Time to solution (TTS)', out)
+        self.assertIn(">3</span></td>", out)
 
 
 class TestRenderProblemDetail(unittest.TestCase):

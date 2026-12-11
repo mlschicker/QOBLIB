@@ -686,16 +686,18 @@ def _render_submissions(html_text: str, submission_groups, problems) -> str:
 # --------------------------------------------------------------------------- #
 LB_LEGEND = (
     "Records are grouped by problem — expand a section for its table. One record per "
-    "instance, from the best-known records. First found: the first submission "
-    "that reached the best value with a solution file. Fastest TTS: of the "
-    "submissions that reached the best value, the one with the lowest reported time "
-    "to solution (TTS, the time a run needs to reach the value, as reported by the "
-    "submitter; not total runtime). Proved by: the first submission whose optimality bound "
-    "proves the value optimal; \u201cbound\u201d marks a proof by a reported bound "
-    "alone. Bound: the tightest reported bound of an unproven instance. "
-    "Times and bounds are reported by the submitters and are not checked. "
-    "\u201cSubs\u201d counts the feasible submissions for that instance."
+    "instance, from the best-known records. "
+    "\u2605 First found: the first submission that reached the best value with a solution file (the dot is its paradigm). "
+    "\u26a1 Fastest: of the submissions that reached it, the one with the lowest reported "
+    "time to solution (TTS: the time a run needs to reach the value, as reported; not total runtime). "
+    "\u2713 Proved by: the first to prove the value optimal; \u2713\u1d47 = by a reported bound alone. "
+    "Bound: the tightest reported bound on the optimum of an unproven instance (\u2265 when minimising, "
+    "\u2264 when maximising). Times and bounds are reported by the submitters and are not checked. "
+    "Subs: feasible submissions for the instance."
 )
+PROOF_TIP_SOL = "Proven optimal: the optimality bound reported with a run that reached this value"
+PROOF_TIP_BND = "Proven optimal by a reported optimality bound alone; bounds are not checked"
+PROOF_TIP_REF = "Proven optimal by the curated reference solution"
 
 
 LB_TTS_TIP = (
@@ -735,7 +737,7 @@ def _lb_credit_html(pid, credit) -> str:
             f'title="{_esc(credit["dir"])}">{_esc(name)}</a>')
 
 
-def _lb_attribution_record(pid, inst, raw_subs):
+def _lb_attribution_record(pid, inst, raw_subs, minimize=True):
     """One leaderboard record from an instance's attribution, or None when no
     submission is involved (a reference-only instance)."""
     rec = inst.get("record") or {}
@@ -765,43 +767,67 @@ def _lb_attribution_record(pid, inst, raw_subs):
         "proof": rec.get("proof") or "",
         "bound": None if rec.get("proved_by") else rec.get("bound"),
         "bound_by": rec.get("bound_by"),
+        "minimize": minimize,
         "n_subs": n_subs,
     }
+
+
+_MUTED_DASH = '<span style="color:var(--muted)">—</span>'
+
+
+def _lb_proved_html(pid, r) -> str:
+    """The ✓ cell: the proof kind as a symbol, then the prover (lbProvedHtml)."""
+    proved = r["proved"]
+    if not proved:
+        return _MUTED_DASH
+    if proved.get("dir") == "reference":
+        sym = f'<span class="lb-sym lb-sym-ok" title="{PROOF_TIP_REF}">✓</span>'
+    elif r["proof"] == "bound":
+        sym = f'<span class="lb-sym lb-sym-ok" title="{PROOF_TIP_BND}">✓ᵇ</span>'
+    else:
+        sym = f'<span class="lb-sym lb-sym-ok" title="{PROOF_TIP_SOL}">✓</span>'
+    return f"{sym} {_lb_credit_html(pid, proved)}"
+
+
+def _lb_bound_html(r) -> str:
+    """The bound of an unproven record as "≥ x" / "≤ x" (lbBoundHtml)."""
+    if r["bound"] is None:
+        return _MUTED_DASH
+    by = r["bound_by"] or {}
+    who = by.get("submitter") or by.get("dir") or ""
+    rel = "≥" if r["minimize"] else "≤"
+    what = "lower" if r["minimize"] else "upper"
+    v = _fmt_num(r["bound"])
+    return f'<span title="Optimum {rel} {v}: {what} bound reported by {_esc(who)}; not checked">{rel}&nbsp;{v}</span>'
 
 
 def _lb_record_row(r) -> str:
     """One leaderboard <tr> (mirrors lbAttributionRowHtml in leaderboard.js)."""
     pid = r["problem_id"]
     found = r["found"]
-    found_date = found.get("date") or ""
-    cat = _cat_badge(r["category"]) if r["category"] else "—"
+    if r["category"]:
+        c = _CATS.get(r["category"], _CATS["classical"])
+        dot = (f'<span class="lb-pdot" title="{_esc(c["label"])}">'
+               f'<span class="cat-dot" style="background:{c["color"]}"></span></span>')
+    else:
+        dot = ""
     if r["fastest"]:
-        tts = r["fastest"].get("time_to_solution")
-        fastest = (f'{_lb_credit_html(pid, r["fastest"])} '
-                   f'<span class="mono" title="{_esc(LB_TTS_TIP)}">{_fmt_sec(tts)}</span>')
+        fastest = _lb_credit_html(pid, r["fastest"])
+        secs = _fmt_sec(r["fastest"].get("time_to_solution"))
+        secs = secs[:-2] if secs.endswith(" s") else secs
+        tts = f'<span class="mono" title="{_esc(LB_TTS_TIP)}">{secs}</span>'
     else:
-        fastest = "—"
-    proved = _lb_credit_html(pid, r["proved"]) if r["proved"] else "—"
-    if r["proof"] == "bound":
-        proved += (' <span class="badge b-tag" title="Proven by a reported optimality bound alone; '
-                   'bounds are not checked">bound</span>')
-    if r["bound"] is not None:
-        by = r["bound_by"] or {}
-        who = by.get("submitter") or by.get("dir") or ""
-        bound = f'<span title="Reported by {_esc(who)}; not checked">{_fmt_num(r["bound"])}</span>'
-    else:
-        bound = "—"
+        fastest = tts = _MUTED_DASH
     return f"""
                 <tr data-export-key="{_esc(str(pid) + '::' + r['instance'])}">
                     <td class="mono"><a class="rlink mono" href="instance.html?problem={_esc(pid)}&amp;name={_esc(r['instance'])}">{_esc(r['instance'])}</a></td>
                     <td class="num">{_fmt_num(r['value']) if r['value'] is not None else 'feasible'}</td>
-                    <td>{_status_pill(r['status'])}</td>
-                    <td>{_lb_credit_html(pid, found)}</td>
-                    <td>{cat}</td>
-                    <td class="mono">{_esc(found_date or '-')}</td>
+                    <td>{dot}{_lb_credit_html(pid, found)}</td>
+                    <td class="mono">{_esc(found['date']) if found.get('date') else _MUTED_DASH}</td>
                     <td>{fastest}</td>
-                    <td>{proved}</td>
-                    <td class="num">{bound}</td>
+                    <td class="num">{tts}</td>
+                    <td>{_lb_proved_html(pid, r)}</td>
+                    <td class="num">{_lb_bound_html(r)}</td>
                     <td class="num">{r['n_subs']}</td>
                 </tr>"""
 
@@ -824,19 +850,18 @@ def _lb_problem_section(pid, pname, records, open_section: bool) -> str:
             <span class="lb-sec-name">{_esc(pname)}</span>
             <span class="lb-sec-counts"><span class="lb-sec-recs">{n:,} record{'' if n == 1 else 's'}</span>{proven_chip}</span>
         </summary>
-        <div class="tw"><table>
+        <div class="tw"><table class="lb-attr">
         <thead>
             <tr>
                 <th>Instance</th>
-                <th style="text-align:right">Best objective</th>
-                <th>Status</th>
-                <th>First found</th>
-                <th>Type</th>
+                <th style="text-align:right" title="Best-known objective">Best</th>
+                <th title="First submission that reached the best value; the dot is its paradigm">★ First found</th>
                 <th>Date</th>
-                <th title="{_esc(LB_TTS_TIP)}">Fastest TTS</th>
-                <th>Proved by</th>
-                <th style="text-align:right" title="Tightest reported optimality bound (not checked)">Bound</th>
-                <th style="text-align:right">Subs</th>
+                <th title="Lowest reported time to solution among the submissions that reached the best value">⚡ Fastest</th>
+                <th style="text-align:right" title="{_esc(LB_TTS_TIP)}">TTS (s)</th>
+                <th title="First to prove the best value optimal; ✓ᵇ = by a reported bound alone">✓ Proved by</th>
+                <th style="text-align:right" title="Tightest reported bound on the optimum of an unproven instance (not checked)">Bound</th>
+                <th style="text-align:right" title="Feasible submissions for the instance">Subs</th>
             </tr>
         </thead>
         <tbody>{rows}
@@ -856,11 +881,12 @@ def _render_leaderboard(html_text: str, problems, instances_groups, instance_sub
     for p in problems:
         pid = p["id"]
         pname = p.get("name", _pad(pid))
+        minimize = p.get("minimize") is not False
         insts = inst_by_problem.get(pid, {})
         entries = instance_subs_by_problem.get(pid, {})
         recs = []
         for name, inst in insts.items():
-            rec = _lb_attribution_record(pid, inst, entries.get(name, []))
+            rec = _lb_attribution_record(pid, inst, entries.get(name, []), minimize)
             if rec:
                 recs.append(rec)
         if recs:
