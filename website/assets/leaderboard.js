@@ -153,9 +153,10 @@ function lbParadigmBests(problem_id, instance, allSubs, minimize, feas) {
 const LB_LEGEND =
     "Records are grouped by problem — expand a section for its table. One record per " +
     "instance, from the best-known records. First found: the first submission " +
-    "that reached the best value with a solution file. Faster: the latest " +
-    "submission that reached it with a lower reported time to solution than every " +
-    "earlier one. Proved by: the first submission whose optimality bound " +
+    "that reached the best value with a solution file. Fastest TTS: of the " +
+    "submissions that reached the best value, the one with the lowest reported time " +
+    "to solution (TTS, the time a run needs to reach the value, as reported by the " +
+    "submitter; not total runtime). Proved by: the first submission whose optimality bound " +
     "proves the value optimal; \u201cbound\u201d marks a proof by a reported bound " +
     "alone. Bound: the tightest reported bound of an unproven instance. " +
     "Times and bounds are reported by the submitters and are not checked. " +
@@ -179,6 +180,17 @@ function lbCreditHtml(pid, credit) {
     return `<a class="rlink" href="${qSubmissionUrl(pid, credit.dir)}" title="${qEsc(credit.dir)}">${qEsc(credit.submitter || credit.dir)}</a>`;
 }
 
+// The submission with the lowest reported time to solution at the best value:
+// the last of the `faster` progression, else the first finder if it reported a
+// time. Null when no such submission reported one.
+function lbFastest(found, faster) {
+    if (faster.length) return faster[faster.length - 1];
+    if (found.dir !== "reference" && found.time_to_solution != null) return found;
+    return null;
+}
+
+const LB_TTS_TIP = "Time to solution (TTS): the time a run needs to reach the best-known value, as reported by the submitter (mean over runs). Not total runtime, and not normalised for hardware.";
+
 // One overall record, or null when no submission is involved (reference only).
 function lbAttributionRecord(pid, inst, rawSubs) {
     const rec = inst.record || {};
@@ -196,8 +208,7 @@ function lbAttributionRecord(pid, inst, rawSubs) {
         value: Number.isFinite(bv) ? bv : null,
         found,
         category: found.category || null,
-        faster: faster.length ? faster[faster.length - 1] : null,
-        nFaster: faster.length,
+        fastest: lbFastest(found, faster),
         proved: rec.proved_by || null,
         proof: rec.proof || "",
         bound: rec.proved_by ? null : (rec.bound ?? null),
@@ -208,10 +219,9 @@ function lbAttributionRecord(pid, inst, rawSubs) {
 
 function lbAttributionRowHtml(r) {
     const pid = r.problem_id;
-    let faster = "—";
-    if (r.faster) {
-        const more = r.nFaster > 1 ? ` <span style="color:var(--muted)">+${r.nFaster - 1}</span>` : "";
-        faster = `${lbCreditHtml(pid, r.faster)} <span class="mono">${lbFmtSec(r.faster.time_to_solution)}</span>${more}`;
+    let fastest = "—";
+    if (r.fastest) {
+        fastest = `${lbCreditHtml(pid, r.fastest)} <span class="mono" title="${LB_TTS_TIP}">${lbFmtSec(r.fastest.time_to_solution)}</span>`;
     }
     let proved = r.proved ? lbCreditHtml(pid, r.proved) : "—";
     if (r.proof === "bound") {
@@ -229,7 +239,7 @@ function lbAttributionRowHtml(r) {
         <td>${lbCreditHtml(pid, r.found)}</td>
         <td>${r.category ? qCatBadge(r.category) : "—"}</td>
         <td class="mono">${qEsc(qFmtDate(r.found.date))}</td>
-        <td>${faster}</td>
+        <td>${fastest}</td>
         <td>${proved}</td>
         <td class="num">${bound}</td>
         <td class="num">${r.nSubs}</td>
@@ -473,7 +483,7 @@ function lbProblemSectionHtml(pid, recs, showGap, openSection) {
                     <th>First found</th>
                     <th>Type</th>
                     <th>Date</th>
-                    <th title="Later submission that reached the value with a lower reported time to solution">Faster</th>
+                    <th title="${LB_TTS_TIP}">Fastest TTS</th>
                     <th>Proved by</th>
                     <th style="text-align:right" title="Tightest reported optimality bound (not checked)">Bound</th>
                     <th style="text-align:right">Subs</th>`
@@ -484,7 +494,7 @@ function lbProblemSectionHtml(pid, recs, showGap, openSection) {
                     <th>Holder</th>
                     <th>Type</th>
                     <th>Date</th>
-                    <th style="text-align:right">Runtime (s)</th>
+                    <th style="text-align:right" title="Total runtime as reported (mean over runs)">Total runtime (s)</th>
                     <th style="text-align:right">Subs</th>`;
     return `<details class="lb-prob-section"${openSection ? " open" : ""} data-problem="${qEsc(pid)}">
         <summary>
@@ -618,7 +628,7 @@ function downloadLeaderboardCsv() {
     if (activeView === "overall") {
         const headers = [
             "Problem ID", "Instance", "Best objective", "Status", "First found", "Type", "Date",
-            "Faster", "Faster time to solution (s)", "Proved by", "Proof", "Bound", "Bound reported by",
+            "Fastest TTS", "Fastest TTS (s)", "Proved by", "Proof", "Bound", "Bound reported by",
             "Submissions",
         ];
         const data = rows.map((r) => [
@@ -629,8 +639,8 @@ function downloadLeaderboardCsv() {
             lbCreditText(r.found),
             r.category ? (qCATS[r.category] || qCATS.classical).label : "",
             qFmtDate(r.found.date),
-            lbCreditText(r.faster),
-            r.faster?.time_to_solution ?? "",
+            lbCreditText(r.fastest),
+            r.fastest?.time_to_solution ?? "",
             lbCreditText(r.proved),
             r.proof,
             r.bound ?? "",
@@ -642,7 +652,7 @@ function downloadLeaderboardCsv() {
     }
     const headers = [
         "Problem ID", "Instance", "Best objective", "Reaches best", "Status",
-        "Holder", "Type", "Date", "Runtime (s)", "Submissions",
+        "Holder", "Type", "Date", "Total runtime (s)", "Submissions",
     ];
     // Export in the default per-problem grouped order (grouped by problem, then
     // numeric-aware by instance). Each problem's table now sorts independently, so

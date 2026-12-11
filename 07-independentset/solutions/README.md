@@ -15,12 +15,13 @@ In particular, the standard GUROBI `.sol` format (one `x#<index> <value>` line p
 
 > Auto-generated — the best-known value for each instance and the first source
 > (a submission directory, or `reference` for a curated reference solution)
-> that reached it. **Faster**: later submissions that reached it with a lower
-> reported time to solution. **Proved by**: the first source whose optimality
+> that reached it. **Faster TTS**: later submissions that reached it with a lower
+> reported time to solution (TTS: the time a run needs to reach the value, as
+> reported; not total runtime). **Proved by**: the first source whose optimality
 > bound proves it optimal; *(bound)* marks a proof by a reported bound alone.
 > **Bound**: the tightest reported optimality bound. Bounds are not checked.
 
-| Instance | Best Known | Status | Source | Date | Faster | Proved by | Bound |
+| Instance | Best Known | Status | Source | Date | Faster TTS | Proved by | Bound |
 | :------- | ---------: | :----- | :----- | :--- | :----- | :-------- | ----: |
 | C125-9 | 34 | optimal | reference | — | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker), [20250715_MIP_Schicker](../submissions/20250715_MIP_Schicker) | reference | 34 |
 | C4000-5 | 18 | best known | [20250715_Abs2_Schicker](../submissions/20250715_Abs2_Schicker) | 2025-07-15 | — | — | 330 |
