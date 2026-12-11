@@ -82,6 +82,31 @@ pass/fail decision using what the submission declares in its `*_summary.csv`:
 See [`CHECKER_CONTRACT.md`](CHECKER_CONTRACT.md) for the exit codes (`0`, `20`,
 `21`, `10`, `2`) and the full decision table.
 
+**Submission policy rules.** Besides the file format and the solution check, the
+checker enforces the mechanical points of [`CONTRIBUTING.md`](../../CONTRIBUTING.md)
+and [`AI_POLICY.md`](../../AI_POLICY.md). Every finding carries its rule id
+(`ERROR: [min-runs] Row 1: ...`). An *error* fails the submission, a *warning* is
+left for the reviewer to decide. The rules live in `POLICY_RULES` in
+[`check_submission.py`](check_submission.py):
+
+| Rule | Level | Requirement |
+| --- | --- | --- |
+| `ai-disclosure` | error | The README.md at the submission root has an 'AI disclosure' section that declares one of none / assisted / generated (AI_POLICY.md). |
+| `instance-readme` | error | Every instance directory has a README.md (create it with --generate-readme). |
+| `readme-stale` | warning | The table in an instance README.md matches the summary CSV. |
+| `required-field` | error | Submitter, Affiliation, Date, Algorithm Type, Paradigm, # Runs, Hardware Specifications and Total Runtime are filled in. |
+| `reference` | warning | Reference links to a paper, a code repository or detailed documentation. |
+| `min-runs` | error | A stochastic algorithm reports at least 5 runs. |
+| `run-counts` | error | # Feasible Runs <= # Runs and # Successful Runs <= # Feasible Runs. |
+| `tts-missing` | warning | Time to Solution is reported. |
+| `tts-exceeds-total` | error | Time to Solution does not exceed Total Runtime (both are averages over all runs). |
+| `date-future` | error | Date is not in the future (it decides who is credited with a best-known value). |
+| `bound-claim` | warning | An Optimality Bound is not verified automatically: the reviewer checks the solver log or other evidence for it. |
+
+Every rule applies to every submission. The only exception: the submission
+folders listed in [`ai_policy_exempt.txt`](ai_policy_exempt.txt) were merged
+before the AI policy (2026-10-13) and need no AI disclosure. That list is fixed.
+
 ## `update_bkv.py` — best-known values
 
 Replays every submission in release-date order, combines it with the curated
