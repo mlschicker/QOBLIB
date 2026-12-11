@@ -152,15 +152,14 @@ function lbParadigmBests(problem_id, instance, allSubs, minimize, feas) {
 
 const LB_LEGEND =
     "Records are grouped by problem — expand a section for its table. One record per " +
-    "instance, from the best-known records. First found: the first submission " +
-    "that reached the best value with a solution file. Fastest TTS: of the " +
-    "submissions that reached the best value, the one with the lowest reported time " +
-    "to solution (TTS, the time a run needs to reach the value, as reported by the " +
-    "submitter; not total runtime). Proved by: the first submission whose optimality bound " +
-    "proves the value optimal; \u201cbound\u201d marks a proof by a reported bound " +
-    "alone. Bound: the tightest reported bound of an unproven instance. " +
-    "Times and bounds are reported by the submitters and are not checked. " +
-    "\u201cSubs\u201d counts the feasible submissions for that instance.";
+    "instance, from the best-known records. " +
+    "\u2605 First found: the first submission that reached the best value with a solution file (the dot is its paradigm). " +
+    "\u26a1 Fastest: of the submissions that reached it, the one with the lowest reported " +
+    "time to solution (TTS: the time a run needs to reach the value, as reported; not total runtime). " +
+    "\u2713 Proved by: the first to prove the value optimal; \u2713\u1d47 = by a reported bound alone. " +
+    "Bound: the tightest reported bound on the optimum of an unproven instance (\u2265 when minimising, " +
+    "\u2264 when maximising). Times and bounds are reported by the submitters and are not checked. " +
+    "Subs: feasible submissions for the instance.";
 
 // Seconds, as fmtSec in instance.js (ported as _fmt_sec in overview_pages.py).
 function lbFmtSec(v) {
@@ -192,7 +191,7 @@ function lbFastest(found, faster) {
 const LB_TTS_TIP = "Time to solution (TTS): the time a run needs to reach the best-known value, as reported by the submitter (mean over runs). Not total runtime, and not normalised for hardware.";
 
 // One overall record, or null when no submission is involved (reference only).
-function lbAttributionRecord(pid, inst, rawSubs) {
+function lbAttributionRecord(pid, inst, rawSubs, minimize) {
     const rec = inst.record || {};
     const found = rec.found_by;
     if (!found) return null;
@@ -213,38 +212,61 @@ function lbAttributionRecord(pid, inst, rawSubs) {
         proof: rec.proof || "",
         bound: rec.proved_by ? null : (rec.bound ?? null),
         boundBy: rec.bound_by || null,
+        minimize,
         nSubs,
     };
 }
 
+// The ✓ cell of a proven record: the proof kind as a symbol, then the prover.
+function lbProvedHtml(pid, r) {
+    if (!r.proved) return '<span style="color:var(--muted)">—</span>';
+    if (r.proved.dir === "reference") {
+        return `<span class="lb-sym lb-sym-ok" title="${PROOF_TIP_REF}">✓</span> ${lbCreditHtml(pid, r.proved)}`;
+    }
+    const sym = r.proof === "bound"
+        ? `<span class="lb-sym lb-sym-ok" title="${PROOF_TIP_BND}">✓ᵇ</span>`
+        : `<span class="lb-sym lb-sym-ok" title="${PROOF_TIP_SOL}">✓</span>`;
+    return `${sym} ${lbCreditHtml(pid, r.proved)}`;
+}
+
+function lbBoundHtml(r) {
+    if (r.bound == null) return '<span style="color:var(--muted)">—</span>';
+    const who = (r.boundBy && (r.boundBy.submitter || r.boundBy.dir)) || "";
+    const rel = r.minimize ? "≥" : "≤";
+    const what = r.minimize ? "lower" : "upper";
+    return `<span title="Optimum ${rel} ${qFmtNum(r.bound)}: ${what} bound reported by ${qEsc(who)}; not checked">${rel}&nbsp;${qFmtNum(r.bound)}</span>`;
+}
+
+// The first finder's paradigm as a coloured dot (label on hover).
+function lbParadigmDot(cat) {
+    if (!cat) return "";
+    const c = qCATS[cat] || qCATS.classical;
+    return `<span class="lb-pdot" title="${qEsc(c.label)}"><span class="cat-dot" style="background:${c.color}"></span></span>`;
+}
+
 function lbAttributionRowHtml(r) {
     const pid = r.problem_id;
-    let fastest = "—";
-    if (r.fastest) {
-        fastest = `${lbCreditHtml(pid, r.fastest)} <span class="mono" title="${LB_TTS_TIP}">${lbFmtSec(r.fastest.time_to_solution)}</span>`;
-    }
-    let proved = r.proved ? lbCreditHtml(pid, r.proved) : "—";
-    if (r.proof === "bound") {
-        proved += ' <span class="badge b-tag" title="Proven by a reported optimality bound alone; bounds are not checked">bound</span>';
-    }
-    let bound = "—";
-    if (r.bound != null) {
-        const who = (r.boundBy && (r.boundBy.submitter || r.boundBy.dir)) || "";
-        bound = `<span title="Reported by ${qEsc(who)}; not checked">${qFmtNum(r.bound)}</span>`;
-    }
+    const muted = '<span style="color:var(--muted)">—</span>';
+    const fastest = r.fastest ? lbCreditHtml(pid, r.fastest) : muted;
+    const tts = r.fastest
+        ? `<span class="mono" title="${LB_TTS_TIP}">${lbFmtSec(r.fastest.time_to_solution).replace(/ s$/, "")}</span>`
+        : muted;
     return `<tr data-export-key="${qEsc(String(pid) + "::" + r.instance)}">
         <td class="mono"><a class="rlink mono" href="${qInstanceUrl(pid, r.instance)}">${qEsc(r.instance)}</a></td>
         <td class="num">${r.value != null ? qFmtNum(r.value) : "feasible"}</td>
-        <td>${qStatusPill(r.status)}</td>
-        <td>${lbCreditHtml(pid, r.found)}</td>
-        <td>${r.category ? qCatBadge(r.category) : "—"}</td>
-        <td class="mono">${qEsc(qFmtDate(r.found.date))}</td>
+        <td>${lbParadigmDot(r.category)}${lbCreditHtml(pid, r.found)}</td>
+        <td class="mono">${r.found.date ? qEsc(qFmtDate(r.found.date)) : muted}</td>
         <td>${fastest}</td>
-        <td>${proved}</td>
-        <td class="num">${bound}</td>
+        <td class="num">${tts}</td>
+        <td>${lbProvedHtml(pid, r)}</td>
+        <td class="num">${lbBoundHtml(r)}</td>
         <td class="num">${r.nSubs}</td>
     </tr>`;
 }
+
+const PROOF_TIP_SOL = "Proven optimal: the optimality bound reported with a run that reached this value";
+const PROOF_TIP_BND = "Proven optimal by a reported optimality bound alone; bounds are not checked";
+const PROOF_TIP_REF = "Proven optimal by the curated reference solution";
 
 // ---------------------------------------------------------------------------
 // State
@@ -298,7 +320,7 @@ async function initLeaderboardPage() {
                 instanceMeta[p.id][inst.name] = { minimize, feas, inst };
 
                 // --- Overall record (from the best-known records) ---
-                const overall = lbAttributionRecord(p.id, inst, rawSubs);
+                const overall = lbAttributionRecord(p.id, inst, rawSubs, minimize);
                 if (overall) records.push(overall);
 
                 // --- Quantum champion (quantum_hw | quantum_sim) ---
@@ -478,15 +500,14 @@ function lbProblemSectionHtml(pid, recs, showGap, openSection) {
     const rows = recs.map((r) => (overall ? lbAttributionRowHtml(r) : lbRecordRowHtml(r, showGap))).join("");
     const head = overall
         ? `<th>Instance</th>
-                    <th style="text-align:right">Best objective</th>
-                    <th>Status</th>
-                    <th>First found</th>
-                    <th>Type</th>
+                    <th style="text-align:right" title="Best-known objective">Best</th>
+                    <th title="First submission that reached the best value; the dot is its paradigm">★ First found</th>
                     <th>Date</th>
-                    <th title="${LB_TTS_TIP}">Fastest TTS</th>
-                    <th>Proved by</th>
-                    <th style="text-align:right" title="Tightest reported optimality bound (not checked)">Bound</th>
-                    <th style="text-align:right">Subs</th>`
+                    <th title="Lowest reported time to solution among the submissions that reached the best value">⚡ Fastest</th>
+                    <th style="text-align:right" title="${LB_TTS_TIP}">TTS (s)</th>
+                    <th title="First to prove the best value optimal; ✓ᵇ = by a reported bound alone">✓ Proved by</th>
+                    <th style="text-align:right" title="Tightest reported bound on the optimum of an unproven instance (not checked)">Bound</th>
+                    <th style="text-align:right" title="Feasible submissions for the instance">Subs</th>`
         : `<th>Instance</th>
                     <th style="text-align:right">Best objective</th>
                     ${showGap ? '<th style="text-align:right" title="Gap to the global best-known value">Gap to best</th>' : ""}
@@ -502,7 +523,7 @@ function lbProblemSectionHtml(pid, recs, showGap, openSection) {
             <span class="lb-sec-name">${qEsc(lbProblemName(pid))}</span>
             <span class="lb-sec-counts"><span class="lb-sec-recs">${recs.length.toLocaleString()} record${recs.length !== 1 ? "s" : ""}</span>${chip}</span>
         </summary>
-        <div class="tw"><table>
+        <div class="tw"><table${overall ? ' class="lb-attr"' : ""}>
             <thead>
                 <tr>
                     ${head}

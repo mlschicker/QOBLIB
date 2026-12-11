@@ -4176,3 +4176,11 @@ textarea.invalid {
         animation: none;
     }
 }
+
+/* Leaderboard attribution symbols (✓ proven optimal, ✓ᵇ by a bound alone). */
+.lb-sym { font-weight: 600; white-space: nowrap; margin-right: .3em; }
+/* Attribution table: one line per record (the wrapper scrolls horizontally). */
+.lb-attr td { white-space: nowrap; }
+.lb-attr th, .lb-attr td { padding-left: .55rem; padding-right: .55rem; }
+.lb-pdot { display: inline-flex; align-items: center; margin-right: .4em; }
+.lb-sym-ok { color: var(--pill-ok-fg); }
