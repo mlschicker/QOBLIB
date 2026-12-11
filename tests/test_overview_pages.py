@@ -68,7 +68,11 @@ INSTANCES_GROUPS = [
         "instances": [
             {"name": "ms_03_050_002", "status": "optimal", "best_value": 0.0,
              "best_is_optimal": True, "best_source_url": "https://ex/sol", "best_source_label": "Reference solution",
-             "raw_url": "https://ex/raw", "metrics": {"m": 3}},
+             "raw_url": "https://ex/raw", "metrics": {"m": 3},
+             "record": {"found_by": {"dir": "20260102_Abs2_Ada", "submitter": "Ada", "date": "2026-01-02",
+                                     "category": "classical"},
+                        "faster": [], "proved_by": {"dir": "reference"}, "proof": "",
+                        "bound": 0.0, "bound_by": {"dir": "reference"}}},
             {"name": "ms_03_050_010", "status": "open", "best_value": None,
              "raw_url": "https://ex/raw2", "metrics": {"m": 3}},
         ],
@@ -322,6 +326,13 @@ class TestRenderSubmissions(unittest.TestCase):
         self.assertIn('<option value="01">01 - Market Split</option>', out)
 
 
+def _record(found, **extra):
+    rec = {"found_by": {"dir": found, "submitter": "Ada", "date": "2026-01-02", "category": "classical"},
+           "faster": [], "proved_by": None, "proof": "", "bound": None, "bound_by": None}
+    rec.update(extra)
+    return rec
+
+
 class TestRenderLeaderboard(unittest.TestCase):
     def test_champion_and_exclusions(self):
         out = O._render_leaderboard(_shell("leaderboard.html"), PROBLEMS, INSTANCES_GROUPS, INSTANCE_SUBS)
@@ -331,8 +342,10 @@ class TestRenderLeaderboard(unittest.TestCase):
         # The infeasible "-999" submission must NOT become the champion.
         self.assertNotIn("Bogus", out)
         self.assertNotIn("-999", out)
-        # Feasibility problem (best value 0) → champion reaching 0 gets the star.
-        self.assertIn("★", out)
+        # The record links its first finder and is proven by the reference.
+        self.assertIn('href="submission.html?problem=01&amp;id=20260102_Abs2_Ada"', out)
+        self.assertIn("reference", out)
+        self.assertIn("✓ 1", out)
         self.assertNotIn("Loading leaderboard", out)
         import re
         self.assertEqual(re.search(r'id="lb-count"[^>]*>([^<]*)<', out).group(1), "1 record")
@@ -359,7 +372,8 @@ class TestRenderLeaderboard(unittest.TestCase):
         groups = [{
             "id": "01", "name": "Market Split", "columns": [],
             "instances": [
-                {"name": f"ms_{i:04d}", "status": "best_known", "best_value": 1.0 * i, "raw_url": "https://ex/r"}
+                {"name": f"ms_{i:04d}", "status": "best_known", "best_value": 1.0 * i, "raw_url": "https://ex/r",
+                 "record": _record("d")}
                 for i in range(n)
             ],
         }]
@@ -380,7 +394,8 @@ class TestRenderLeaderboard(unittest.TestCase):
         groups = [{
             "id": "01", "name": "Market Split", "columns": [],
             "instances": [
-                {"name": nm, "status": "best_known", "best_value": 1.0, "raw_url": "https://ex/r"}
+                {"name": nm, "status": "best_known", "best_value": 1.0, "raw_url": "https://ex/r",
+                 "record": _record("d")}
                 for nm in ("ms_10", "ms_2", "ms_1")
             ],
         }]
@@ -392,6 +407,36 @@ class TestRenderLeaderboard(unittest.TestCase):
         out = O._render_leaderboard(_shell("leaderboard.html"), PROBLEMS, groups, subs)
         order = re.findall(r"name=(ms_\d+)", out)
         self.assertEqual(order, ["ms_1", "ms_2", "ms_10"])
+
+    def test_attribution_columns(self):
+        """Faster, a bound-only proof and an unproven bound render as such."""
+        groups = [{
+            "id": "07", "name": "Independent Set", "columns": [],
+            "instances": [
+                {"name": "g1", "status": "optimal", "best_value": 10.0, "raw_url": "https://ex/r",
+                 "record": _record("a", faster=[{"dir": "b", "submitter": "Bo", "time_to_solution": 1.5}],
+                                   proved_by={"dir": "c", "submitter": "Cy"}, proof="bound",
+                                   bound=10.0, bound_by={"dir": "c", "submitter": "Cy"})},
+                {"name": "g2", "status": "best_known", "best_value": 7.0, "raw_url": "https://ex/r",
+                 "record": _record("a", bound=9.0, bound_by={"dir": "c", "submitter": "Cy"})},
+                # Reference only, no submissions: no row.
+                {"name": "g3", "status": "optimal", "best_value": 3.0, "raw_url": "https://ex/r",
+                 "record": {"found_by": {"dir": "reference"}, "faster": [], "proved_by": {"dir": "reference"},
+                            "proof": "", "bound": 3.0, "bound_by": {"dir": "reference"}}},
+            ],
+        }]
+        subs = {"07": {
+            "g1": [{"submitter": "Ada", "value": 10.0, "n_feasible": "1", "_source_dir": "a"}],
+            "g2": [{"submitter": "Ada", "value": 7.0, "n_feasible": "1", "_source_dir": "a"}],
+        }}
+        problems = [{"id": "07", "name": "Independent Set", "minimize": False}]
+        out = O._render_leaderboard(_shell("leaderboard.html"), problems, groups, subs)
+        out = re.sub(r"\s+", " ", out)
+        self.assertEqual(out.count("data-export-key"), 2)
+        self.assertNotIn("name=g3", out)
+        self.assertIn('id=b" title="b">Bo</a> <span class="mono">1.5 s</span>', out)
+        self.assertIn('title="c">Cy</a> <span class="badge b-tag"', out)
+        self.assertIn('<span title="Reported by Cy; not checked">9</span>', out)
 
 
 class TestRenderProblemDetail(unittest.TestCase):

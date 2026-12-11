@@ -162,6 +162,37 @@ def _record_source_url(problem_dir: Path, source: str, inst_subs: list[dict]) ->
     return config.LINKS.tree(f"{problem_dir.name}/submissions/{source}")
 
 
+def _credit(source: str, rows: list[dict]) -> dict | None:
+    """One credited source of a record, with the details the pages show."""
+    if not source:
+        return None
+    if source == REFERENCE:
+        return {"dir": REFERENCE}
+    out: dict = {"dir": source}
+    row = next((r for r in rows if r.get("_source_dir") == source), None)
+    if row is not None:
+        out["submitter"] = row.get("submitter") or row.get("author") or ""
+        out["date"] = row.get("date") or ""
+        out["category"] = row.get("category") or classify_submission(row)
+        if num_or_none(row.get("time_to_solution")) is not None:
+            out["time_to_solution"] = num_or_none(row.get("time_to_solution"))
+    return out
+
+
+def _record_attribution(record: dict, rows: list[dict]) -> dict:
+    """The attribution of one instance, from its records row (see records.py):
+    who found the best value first, who found it faster later, who proved it
+    optimal and how, and the tightest reported bound."""
+    return {
+        "found_by": _credit(record.get("source") or REFERENCE, rows),
+        "faster": [c for c in (_credit(f, rows) for f in record.get("faster") or ()) if c],
+        "proved_by": _credit(record.get("proved_by") or "", rows),
+        "proof": record.get("proof") or "",
+        "bound": record.get("bound"),
+        "bound_by": _credit(record.get("bound_source") or "", rows),
+    }
+
+
 def _resolve_best_values(problem_dir: Path, meta: dict, instances: list[dict],
                          bkv_map: dict, csv_subs: dict,
                          records: dict) -> tuple[set, set, set]:
@@ -238,6 +269,9 @@ def _resolve_best_values(problem_dir: Path, meta: dict, instances: list[dict],
             best_source_url = solution_source_url
         if record and record.get("status"):
             inst["status"] = record["status"]
+        if record:
+            all_rows = inst.get("submissions") or csv_subs.get(inst_name, [])
+            inst["record"] = _record_attribution(record, all_rows)
 
         if best_value is not None:
             inst["best_value"] = best_value
