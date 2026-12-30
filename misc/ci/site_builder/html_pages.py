@@ -294,7 +294,7 @@ def _problem_summary_block(p) -> str:
         "</div></div>"
         f'<p class="d-desc">{desc}</p>'
         f'<p class="d-desc">{_esc(facts)}</p>'
-        + (f'<p><a class="btn btn-ghost" href="{github}" target="_blank" rel="noopener">View on GitHub ↗</a></p>' if github else "")
+        + (f'<p><a class="btn btn-ghost" href="{github}" target="_blank" rel="noopener">View on GitHub</a></p>' if github else "")
     )
 
 
@@ -391,12 +391,12 @@ _THEME_SCRIPT = (
 # Page-local styling for the 404: a clean oversized "404".
 _NOT_FOUND_CSS = """
         .e404 { min-height: 72vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-        .e404-num { font-family: var(--sans); font-weight: 700; line-height: 1;
+        .e404-num { font-family: var(--display); font-weight: 400; line-height: 1;
             font-size: clamp(5.5rem, 26vw, 13rem); color: var(--navy); letter-spacing: -0.02em; margin: 0.2rem 0 0.6rem; }
-        .e404 h1 { font-size: clamp(1.4rem, 4vw, 2.1rem); color: var(--navy); margin: 0 0 0.7rem; }
+        .e404 h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); margin: 0 0 0.7rem; }
         .e404 .hero-desc { margin: 0 auto 1.6rem; max-width: 46ch; }
         .e404 .hero-actions { justify-content: center; }
-        .e404-code { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint); margin-top: 2.2rem; }
+        .e404-code { font-size: 0.84rem; color: var(--faint); margin-top: 2.2rem; }
 """
 
 
@@ -421,8 +421,8 @@ def not_found_page(base_url, font_info=None) -> str:
         font_links = f'<link rel="stylesheet" href="{_esc(base + "/" + font_info["css_path"])}" />'
     else:
         fonts = (
-            "https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700"
-            "&family=IBM+Plex+Mono:wght@400;500&family=Source+Serif+4:ital,wght@0,300;0,400;1,300&display=swap"
+            "https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,700;1,400"
+            "&family=Fira+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Fira+Mono:wght@400;500&display=swap"
         )
         font_links = (
             '<link rel="preconnect" href="https://fonts.googleapis.com" />\n'
@@ -449,7 +449,6 @@ def not_found_page(base_url, font_info=None) -> str:
 </head>
 <body data-nav="home">
     <main class="page e404" id="main">
-        <div class="hero-eyebrow">Error 404 · No feasible solution</div>
         <div class="e404-num" aria-hidden="true">404</div>
         <h1>This page isn’t in the search space</h1>
         <p class="hero-desc">
@@ -460,7 +459,7 @@ def not_found_page(base_url, font_info=None) -> str:
             <a class="btn btn-navy" href="{_esc(home)}">Back to home</a>
             <a class="btn btn-ghost" href="{_esc(problems)}">Browse problems</a>
         </div>
-        <div class="e404-code">QOBLIB · status 404 · infeasible</div>
+        <div class="e404-code">Status 404: infeasible</div>
     </main>
 </body>
 </html>

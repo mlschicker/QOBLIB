@@ -31,34 +31,34 @@ from site_builder import html_pages as H  # noqa: E402
 FAKE_CSS = """
 /* cyrillic */
 @font-face {
-  font-family: 'Syne';
+  font-family: 'Fira Sans';
   font-style: normal;
   font-weight: 400;
-  src: url(https://fonts.gstatic.com/s/syne/cyr-400.woff2) format('woff2');
+  src: url(https://fonts.gstatic.com/s/firasans/cyr-400.woff2) format('woff2');
   unicode-range: U+0400-045F;
 }
 /* latin */
 @font-face {
-  font-family: 'Syne';
+  font-family: 'Fira Sans';
   font-style: normal;
   font-weight: 400;
-  src: url(https://fonts.gstatic.com/s/syne/lat-400.woff2) format('woff2');
+  src: url(https://fonts.gstatic.com/s/firasans/lat-400.woff2) format('woff2');
   unicode-range: U+0000-00FF;
 }
 /* latin */
 @font-face {
-  font-family: 'Syne';
+  font-family: 'Fira Sans';
   font-style: normal;
   font-weight: 700;
-  src: url(https://fonts.gstatic.com/s/syne/lat-700.woff2) format('woff2');
+  src: url(https://fonts.gstatic.com/s/firasans/lat-700.woff2) format('woff2');
   unicode-range: U+0000-00FF;
 }
 /* latin */
 @font-face {
-  font-family: 'Source Serif 4';
+  font-family: 'STIX Two Text';
   font-style: italic;
   font-weight: 400;
-  src: url(https://fonts.gstatic.com/s/ss4/lat-i400.woff2) format('woff2');
+  src: url(https://fonts.gstatic.com/s/oldstandardtt/lat-i400.woff2) format('woff2');
   unicode-range: U+0000-00FF;
 }
 """
@@ -73,19 +73,19 @@ class TestLocalizeCss(unittest.TestCase):
         self.css, self.files = F.localize_css(FAKE_CSS, fake_download)
 
     def test_drops_unwanted_subset(self):
-        # The cyrillic Syne 400 face is not downloaded or referenced.
+        # The cyrillic Fira Sans 400 face is not downloaded or referenced.
         self.assertNotIn("cyr-400", self.css)
         self.assertFalse(any("cyr" in n for n in self.files))
 
     def test_rewrites_src_to_local(self):
         # No gstatic URLs remain; src points at fonts/<name>.woff2.
         self.assertNotIn("fonts.gstatic.com", self.css)
-        self.assertIn("url(fonts/syne-400-normal-latin.woff2)", self.css)
-        self.assertIn("syne-400-normal-latin.woff2", self.files)
-        self.assertIn("source-serif-4-400-italic-latin.woff2", self.files)
+        self.assertIn("url(fonts/fira-sans-400-normal-latin.woff2)", self.css)
+        self.assertIn("fira-sans-400-normal-latin.woff2", self.files)
+        self.assertIn("stix-two-text-400-italic-latin.woff2", self.files)
 
     def test_downloaded_bytes_captured(self):
-        self.assertEqual(self.files["syne-400-normal-latin.woff2"], fake_download("https://fonts.gstatic.com/s/syne/lat-400.woff2"))
+        self.assertEqual(self.files["fira-sans-400-normal-latin.woff2"], fake_download("https://fonts.gstatic.com/s/firasans/lat-400.woff2"))
 
     def test_empty_css_raises(self):
         with self.assertRaises(ValueError):
@@ -96,11 +96,11 @@ class TestLocalizeCss(unittest.TestCase):
         # We must store the bytes once and point every face at that one file,
         # while each @font-face keeps its own font-weight.
         var_css = (
-            "/* latin */\n@font-face { font-family: 'Syne'; font-style: normal; "
-            "font-weight: 400; src: url(https://fonts.gstatic.com/s/syne/v.woff2) "
+            "/* latin */\n@font-face { font-family: 'Fira Sans'; font-style: normal; "
+            "font-weight: 400; src: url(https://fonts.gstatic.com/s/firasans/v.woff2) "
             "format('woff2'); unicode-range: U+0000-00FF; }\n"
-            "/* latin */\n@font-face { font-family: 'Syne'; font-style: normal; "
-            "font-weight: 700; src: url(https://fonts.gstatic.com/s/syne/v.woff2) "
+            "/* latin */\n@font-face { font-family: 'Fira Sans'; font-style: normal; "
+            "font-weight: 700; src: url(https://fonts.gstatic.com/s/firasans/v.woff2) "
             "format('woff2'); unicode-range: U+0000-00FF; }\n"
         )
         calls = []
@@ -114,18 +114,18 @@ class TestLocalizeCss(unittest.TestCase):
         self.assertEqual(len(calls), 1)
         self.assertEqual(len(files), 1)
         # Both faces reference the single shared file...
-        self.assertEqual(css.count("url(fonts/syne-400-normal-latin.woff2)"), 2)
+        self.assertEqual(css.count("url(fonts/fira-sans-400-normal-latin.woff2)"), 2)
         # ...and both weights are still declared.
         self.assertIn("font-weight: 400", css)
         self.assertIn("font-weight: 700", css)
         # No second (700-named) file is written.
-        self.assertNotIn("syne-700-normal-latin.woff2", files)
+        self.assertNotIn("fira-sans-700-normal-latin.woff2", files)
 
     def test_rejects_non_gstatic_host(self):
         # A src pointing at an unexpected host (tampered response) is refused, and
         # the download function is never invoked for it.
         evil = (
-            "/* latin */\n@font-face { font-family: 'Syne'; font-style: normal; "
+            "/* latin */\n@font-face { font-family: 'Fira Sans'; font-style: normal; "
             "font-weight: 400; src: url(https://evil.example/x.woff2) format('woff2'); "
             "unicode-range: U+0000-00FF; }\n"
         )
@@ -143,7 +143,7 @@ class TestBuildFonts(unittest.TestCase):
             self.assertIsNotNone(info)
             self.assertEqual(info["css_path"], "assets/fonts.css")
             self.assertTrue((out / "assets" / "fonts.css").is_file())
-            self.assertTrue((out / "assets" / "fonts" / "syne-400-normal-latin.woff2").is_file())
+            self.assertTrue((out / "assets" / "fonts" / "fira-sans-400-normal-latin.woff2").is_file())
 
     def test_network_failure_returns_none(self):
         def boom(_url):
@@ -159,7 +159,7 @@ class TestBuildFonts(unittest.TestCase):
 GOOGLE_TAGS = (
     '    <link rel="preconnect" href="https://fonts.googleapis.com" />\n'
     '    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />\n'
-    '    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Source+Serif+4:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet" />'
+    '    <link href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,700;1,400&family=Fira+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Fira+Mono:wght@400;500&display=swap" rel="stylesheet" />'
 )
 FONT_INFO = {"css_path": "assets/fonts.css"}
 

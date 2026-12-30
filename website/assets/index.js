@@ -5,11 +5,12 @@ const {
     loadIndex: qLoadIndex,
     loadAllSubmissionGroups: qLoadAllSubmissionGroups,
     problemCard: qProblemCard,
-    animateCount: qAnimateCount,
     showError: qShowError,
     initCommon: qInitCommon,
     enhanceFigures: qEnhanceFigures,
     attachFigureExpand: qAttachFigureExpand,
+    splitAffiliations: qSplitAffiliations,
+    instanceCount: qInstanceCount,
 } = window.QOBLIB;
 
 // The whole card's content (main scatter + legend + inset sub-plots + caption),
@@ -56,10 +57,38 @@ async function renderLandscape() {
     }
 }
 
+// Inject the pre-rendered progress plots (built once by
+// misc/ci/site_builder/progress.py → data/progress.json): matched instances
+// over time, and the largest matched instance per problem class.
+async function renderProgress() {
+    const targets = [
+        ["progress-timeline", "timeline"],
+        ["progress-frontier", "frontier"],
+    ].map(([id, key]) => [document.getElementById(id), key]);
+    if (!targets.some(([el]) => el)) return;
+
+    const message = (text) => `<div class="empty-state" style="padding:2rem">${text}</div>`;
+    try {
+        const res = await fetch("data/progress.json");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        targets.forEach(([el, key]) => {
+            if (el) el.innerHTML = data[key] || message("No data available.");
+        });
+        targets.forEach(([el]) => {
+            if (el) qAttachFigureExpand(el.closest(".chart-card"));
+        });
+    } catch (error) {
+        targets.forEach(([el]) => {
+            if (el) el.innerHTML = message("Could not load the progress plot.");
+        });
+    }
+}
+
 // Collect unique affiliations + per-org instance counts from submission_groups.json.
 // Builds two counter-scrolling tracks (row A → left, row B ← right) where each
 // chip shows the org name and how many instances they have contributed results for.
-// A count-up number above shows the total number of contributing organizations.
+// The section heading carries the total number of contributing organizations.
 async function renderAffiliations() {
     const trackA = document.getElementById("affil-track-a");
     const trackB = document.getElementById("affil-track-b");
@@ -71,43 +100,15 @@ async function renderAffiliations() {
         const allGroups = await qLoadAllSubmissionGroups();
 
         // Accumulate instance counts per affiliation.
-        // CSV affiliation fields are comma-separated when multi-author; we split
-        // on commas but then re-join any fragment that looks like a broken
-        // parenthesised name (e.g. "Foo (Bar" + "Baz)" → "Foo (Bar, Baz)").
+        // CSV affiliation fields are comma-separated when multi-author;
+        // splitAffiliations (common.js) splits them into organisations.
         const counts = new Map(); // affiliation → instance count
         allGroups.forEach((group) => {
             const raw = (group.profile?.affiliation || "").trim();
             if (!raw || raw === "N/A") return;
-            const nInst = (group.instances || []).length;
+            const nInst = qInstanceCount(group);
 
-            // The affiliation field is comma-joined across multiple authors, so we
-            // split on commas — but a single org name can itself contain a comma
-            // ("Qunova Computing, Inc."). Split, then heal two cases that a naive
-            // split breaks apart:
-            //   1. broken parentheses — a fragment with an unclosed "(" is merged
-            //      with following fragments until the paren closes;
-            //   2. a trailing corporate suffix (Inc., Ltd, LLC, GmbH, …) that got
-            //      severed from its org name is re-joined to the previous entry.
-            const CORP_SUFFIX = /^(?:inc|incorporated|ltd|limited|l\.?l\.?c|l\.?l\.?p|co|corp|corporation|company|gmbh|ag|kg|s\.?a|s\.?à\.?r\.?l|sarl|b\.?v|n\.?v|plc|pty|pte|srl|s\.?r\.?l|s\.?p\.?a|oy|ab|as)\.?$/i;
-            const parts = raw.split(",").map((s) => s.trim()).filter(Boolean);
-            const healed = [];
-            let carry = "";
-            for (const p of parts) {
-                const combined = carry ? `${carry}, ${p}` : p;
-                const opens = (combined.match(/\(/g) || []).length;
-                const closes = (combined.match(/\)/g) || []).length;
-                if (opens > closes) {
-                    carry = combined; // unmatched open paren — keep accumulating
-                } else if (CORP_SUFFIX.test(combined) && healed.length) {
-                    // A standalone corporate suffix belongs to the preceding org.
-                    healed[healed.length - 1] += `, ${combined}`;
-                    carry = "";
-                } else {
-                    healed.push(combined);
-                    carry = "";
-                }
-            }
-            if (carry) healed.push(carry); // flush any remaining fragment
+            const healed = qSplitAffiliations(raw);
 
             // A single package's affiliation string is comma-joined across all its
             // co-authors, so the same org can appear several times (e.g. "JIJ, JIJ,
@@ -128,9 +129,9 @@ async function renderAffiliations() {
             a[0].localeCompare(b[0], undefined, { sensitivity: "base" }),
         );
 
-        // Animate the count number.
+        // The total is part of the section heading.
         const countEl = document.getElementById("affil-count");
-        if (countEl) qAnimateCount("affil-count", orgs.length);
+        if (countEl) countEl.textContent = String(orgs.length);
 
         // Build a stat card: name + instance count below.
         const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -174,15 +175,25 @@ async function renderAffiliations() {
     }
 }
 
+// Write one of the live counts in the hero sentence.
+function setFact(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = Number(value || 0).toLocaleString();
+}
+
 async function initHomePage() {
     qInitCommon();
     renderLandscape();
+    renderProgress();
     renderAffiliations();
     try {
         const idx = await qLoadIndex();
-        qAnimateCount("s-inst", idx.total_instances || 0);
-        qAnimateCount("s-subs", idx.total_submissions || 0);
-        qAnimateCount(
+        // The counts sit inside the hero sentence, so they are set once rather
+        // than counted up: an animated number would re-wrap the paragraph on
+        // every tick.
+        setFact("s-inst", idx.total_instances);
+        setFact("s-subs", idx.total_submissions);
+        setFact(
             "s-solved",
             (idx.problems || []).reduce((sum, p) => sum + (p.solved_count || 0), 0),
         );
@@ -190,14 +201,11 @@ async function initHomePage() {
         const grid = document.getElementById("pgrid");
         grid.innerHTML = (idx.problems || []).map(qProblemCard).join("");
     } catch (error) {
-        // Clear the perpetual "…" loading spinner on the stat numbers so a failed
-        // load reads as an error state rather than a hang.
+        // Replace the placeholder counts so a failed load reads as an error
+        // state rather than as zero instances.
         ["s-inst", "s-subs", "s-solved"].forEach((id) => {
             const el = document.getElementById(id);
-            if (el) {
-                el.classList.remove("loading-val");
-                el.textContent = "—";
-            }
+            if (el) el.textContent = "—";
         });
         qShowError(document.getElementById("pgrid"), error.message);
     }

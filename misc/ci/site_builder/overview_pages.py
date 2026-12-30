@@ -133,6 +133,59 @@ def _fmt_text(v) -> str:
     return "-" if v is None or v == "" else _esc(v)
 
 
+# A submitter line for a table cell. Mirrors shortSubmitter()/submitterHtml() in
+# common.js (see the note there): one author in full, two as "One & Two", more
+# as "One et al.", affiliation markers dropped.
+_NAME_PARTICLES = frozenset({
+    "van", "von", "de", "del", "della", "der", "den", "di", "da", "dos", "du",
+    "el", "al", "la", "le", "ter", "ten", "bin", "ibn",
+})
+
+
+def _surname(person: str) -> str:
+    tokens = person.split(" ")
+    i = len(tokens) - 1
+    while i > 0 and tokens[i - 1].lower() in _NAME_PARTICLES:
+        i -= 1
+    if i == 0 and len(tokens) > 1:
+        return tokens[-1]
+    return " ".join(tokens[i:])
+
+
+def short_submitter(name) -> str:
+    full = " ".join(str(name or "").split())
+    stripped = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", full)
+    people = [" ".join(p.split()) for p in re.split(r"[,;&]|\s+and\s+", stripped, flags=re.IGNORECASE)]
+    people = [p for p in people if p]
+    if not people:
+        return full
+    if len(people) == 1:
+        return people[0]
+    if len(people) == 2:
+        return f"{_surname(people[0])} & {_surname(people[1])}"
+    return f"{_surname(people[0])} et al."
+
+
+def _submitter_html(name) -> str:
+    if name is None or name == "":
+        return "-"
+    full = " ".join(str(name).split())
+    short = short_submitter(full)
+    return _esc(full) if short == full else f'<span title="{_esc(full)}">{_esc(short)}</span>'
+
+
+def _instance_count(group) -> int:
+    """Instances a submission package covers. A package may report one instance
+    more than once (a short and a long run), so its rows can outnumber its
+    instances. Mirrors instanceCount in common.js."""
+    return len({row.get("instance") for row in (group.get("instances") or [])})
+
+
+def _raw_label(url) -> str:
+    """An instance that is a folder of files links to GitHub, not to a raw file."""
+    return "folder" if "/tree/" in str(url) else "raw"
+
+
 def _status_pill(status) -> str:
     bg, fg, label, sym = _PILLS.get(status, ("var(--pill-open-bg)", "var(--pill-open-fg)", str(status or "").replace("_", " "), "·"))
     sym_html = f'<span aria-hidden="true" class="status-pill-sym">{sym}</span> ' if sym else ""
@@ -275,7 +328,9 @@ def _problem_options(problems, include_dash=False) -> list:
 # Problem card — port of common.js problemCard(p). Shared by home + problems.
 # --------------------------------------------------------------------------- #
 def _problem_card(p) -> str:
-    total = p.get("instance_count") or 0
+    # Bar denominator: progress_total where the build provides it (Portfolio's
+    # bars count per-λ variants, not data sets), else the instance count.
+    total = p.get("progress_total") or p.get("instance_count") or 0
 
     def pct(n):
         return (100 * (n or 0) / total) if total else 0
@@ -332,38 +387,9 @@ def _problem_card(p) -> str:
 # Per-page renderers
 # --------------------------------------------------------------------------- #
 def _render_problems(html_text: str, problems) -> str:
-    jump = "".join(
-        f"""
-                <a class="jump-chip" href="problem/{_esc(p['id'])}/">
-                    <span class="jump-num">{_esc(_pad(p['id']))}</span>
-                    <span class="jump-name">{_esc(p.get('name', ''))}</span>
-                </a>"""
-        for p in problems
-    )
     cards = "".join(_problem_card(p) for p in problems)
-    html_text = _replace_container(html_text, "prob-jump", jump)
     html_text = _replace_container(html_text, "pgrid", cards)
     return html_text
-
-
-def _fill_stat(html_text: str, element_id: str, text: str) -> str:
-    """Pre-fill a stat number and drop the ``loading-val`` class so its animated
-    "..." pseudo-element (``.stat-num.loading-val::after``) no longer shows."""
-    html_text = _set_element_text(html_text, element_id, text)
-
-    # Strip loading-val from the class of the element carrying this id. The class
-    # attribute may appear before or after the id on the tag, so operate on the
-    # whole opening tag rather than assume an order.
-    def drop_loading_val(tag_m):
-        tag = tag_m.group(0)
-        return re.sub(
-            r'(class=")([^"]*)"',
-            lambda cm: cm.group(1) + " ".join(w for w in cm.group(2).split() if w != "loading-val") + '"',
-            tag,
-            count=1,
-        )
-
-    return re.sub(rf'<[^>]*\bid="{re.escape(element_id)}"[^>]*>', drop_loading_val, html_text, count=1)
 
 
 # Corporate suffixes that get severed from an org name by a naive comma split
@@ -376,6 +402,49 @@ _CORP_SUFFIX_RE = re.compile(
 )
 
 
+def _split_affiliations(raw) -> list:
+    """The organisations in a comma-joined affiliation field, in order (one
+    entry per co-author, so an org can repeat). Mirrors splitAffiliations in
+    common.js: split on commas, then heal the two cases that breaks apart, an
+    unclosed "(" and a severed corporate suffix ("Qunova Computing, Inc.")."""
+    parts = [s.strip() for s in str(raw or "").split(",") if s.strip()]
+    healed: list[str] = []
+    carry = ""
+    for p in parts:
+        combined = f"{carry}, {p}" if carry else p
+        if combined.count("(") > combined.count(")"):
+            carry = combined  # unmatched "(": keep accumulating
+        elif _CORP_SUFFIX_RE.match(combined) and healed:
+            healed[-1] += f", {combined}"  # suffix belongs to the previous org
+            carry = ""
+        else:
+            healed.append(combined)
+            carry = ""
+    if carry:
+        healed.append(carry)
+    return healed
+
+
+def short_affiliation(raw) -> str:
+    """An affiliation line for a table cell: each organisation once, without
+    its parenthesised gloss or numbering ("(1) Hartree Centre (UK)")."""
+    full = " ".join(str(raw or "").split())
+    orgs: list[str] = []
+    for org in _split_affiliations(full):
+        name = " ".join(re.sub(r"\([^)]*\)", " ", org).split()) or org
+        if name not in orgs:
+            orgs.append(name)
+    return ", ".join(orgs) or full
+
+
+def _affiliation_html(raw) -> str:
+    if raw is None or raw == "":
+        return "-"
+    full = " ".join(str(raw).split())
+    short = short_affiliation(full)
+    return _esc(full) if short == full else f'<span title="{_esc(full)}">{_esc(short)}</span>'
+
+
 def _affiliation_counts(submission_groups) -> list:
     """Instance count per affiliation, mirroring renderAffiliations in index.js:
     split the comma-joined affiliation field, heal broken parentheses and severed
@@ -386,24 +455,8 @@ def _affiliation_counts(submission_groups) -> list:
         raw = ((group.get("profile") or {}).get("affiliation") or "").strip()
         if not raw or raw == "N/A":
             continue
-        n_inst = len(group.get("instances") or [])
-        parts = [s.strip() for s in raw.split(",") if s.strip()]
-        healed: list[str] = []
-        carry = ""
-        for p in parts:
-            combined = f"{carry}, {p}" if carry else p
-            opens = combined.count("(")
-            closes = combined.count(")")
-            if opens > closes:
-                carry = combined  # unmatched "(" — keep accumulating
-            elif _CORP_SUFFIX_RE.match(combined) and healed:
-                healed[-1] += f", {combined}"  # suffix belongs to the previous org
-                carry = ""
-            else:
-                healed.append(combined)
-                carry = ""
-        if carry:
-            healed.append(carry)
+        n_inst = _instance_count(group)
+        healed = _split_affiliations(raw)
         # Each distinct org counted once per package (a package's affiliation
         # string repeats an org per co-author).
         for org in {a for a in healed if a and a != "N/A"}:
@@ -452,14 +505,14 @@ def _render_affiliations(html_text: str, submission_groups) -> str:
     return html_text
 
 
-# The two webfont files the home-page hero paints in immediately: Source Serif
-# 400 (the .hero-desc — the largest above-the-fold paint) and Syne (the <h1> at
-# weight 700, plus the eyebrow and body text; after the build's content-dedup all
-# Syne weights share the single 400 variable file). Only the `latin` subset is
-# needed — the hero text is plain English — so `latin-ext` is left lazily loaded.
+# The two webfont files the home-page hero paints in immediately: STIX Two Text
+# 400 (the <h1> and the .hero-desc — the largest above-the-fold paints) and Fira
+# Sans 400 (the navigation and the problem table beside the hero). Only the
+# `latin` subset is needed — the hero text is plain English — so `latin-ext` is
+# left lazily loaded.
 _HERO_PRELOAD_FONTS = (
-    "assets/fonts/source-serif-4-400-normal-latin.woff2",
-    "assets/fonts/syne-400-normal-latin.woff2",
+    "assets/fonts/stix-two-text-400-normal-latin.woff2",
+    "assets/fonts/fira-sans-400-normal-latin.woff2",
 )
 # The local stylesheet link that a self-hosted-fonts build produces (see
 # fonts.py / html_pages._swap_font_tags). Absent on the Google-Fonts fallback
@@ -491,16 +544,15 @@ def _preload_hero_fonts(html_text: str) -> str:
     return html_text.replace(_LOCAL_FONTS_LINK, preloads + _LOCAL_FONTS_LINK, 1)
 
 
-def _render_index(html_text: str, problems, index, landscape, submission_groups=None) -> str:
+def _render_index(html_text: str, problems, index, landscape, submission_groups=None, progress=None) -> str:
     html_text = _preload_hero_fonts(html_text)
     cards = "".join(_problem_card(p) for p in problems)
     html_text = _replace_container(html_text, "pgrid", cards)
-    # Pre-fill the stat numbers (JS animateCount overwrites them on load); drop
-    # the loading-val class so the "..." placeholder doesn't sit behind them.
+    # Pre-fill the counts in the hero sentence (index.js rewrites them on load).
     solved = sum((p.get("solved_count") or 0) for p in problems)
-    html_text = _fill_stat(html_text, "s-inst", _fmt_int(index.get("total_instances", 0)))
-    html_text = _fill_stat(html_text, "s-subs", _fmt_int(index.get("total_submissions", 0)))
-    html_text = _fill_stat(html_text, "s-solved", _fmt_int(solved))
+    html_text = _set_element_text(html_text, "s-inst", _fmt_int(index.get("total_instances", 0)))
+    html_text = _set_element_text(html_text, "s-subs", _fmt_int(index.get("total_submissions", 0)))
+    html_text = _set_element_text(html_text, "s-solved", _fmt_int(solved))
     # Inject the pre-rendered complexity-landscape SVGs (static; JS re-injects
     # the same markup on load). Skip only if a plot is missing from the payload.
     if submission_groups:
@@ -510,25 +562,34 @@ def _render_index(html_text: str, problems, index, landscape, submission_groups=
             html_text = _replace_container(html_text, "landscape-mip", landscape["mip"])
         if landscape.get("qubo"):
             html_text = _replace_container(html_text, "landscape-qubo", landscape["qubo"])
+    # Likewise the two progress plots (progress.py); index.js re-injects them.
+    for key in ("timeline", "frontier"):
+        if progress and progress.get(key):
+            html_text = _replace_container(html_text, f"progress-{key}", progress[key])
     return html_text
 
 
+def _quantum_cell(reach) -> str:
+    """How far quantum submissions got on an instance (quantumCell in instances.js)."""
+    if reach == "matched":
+        return ('<span class="q-reach" title="A quantum submission reached the best-known value">'
+                '<span class="cat-dot q-dot"></span>matched</span>')
+    if reach == "feasible":
+        return ('<span class="q-reach q-reach-part" title="A quantum submission found a feasible solution, '
+                'worse than the best-known value"><span class="cat-dot q-dot q-ring"></span>feasible</span>')
+    return "-"
+
+
 def _instance_row(inst, problem_id, problem_name, columns) -> str:
+    """One row of the Instances list (instanceRowHtml in instances.js)."""
     metrics = inst.get("metrics") or {}
-    parts = []
-    for c in columns:
-        key = c.get("key")
-        val = metrics.get(key)
-        if val is None or val == "":
-            continue
-        shown = _fmt_num(val) if c.get("numeric") else _esc(val)
-        parts.append(f"{_esc(c.get('label'))} {shown}")
-    metrics_text = " · ".join(parts)
-    metrics_plain = " · ".join(
+    metrics_plain = ", ".join(
         f"{c.get('label')} {metrics.get(c.get('key'))}"
         for c in columns
         if metrics.get(c.get("key")) not in (None, "")
     )
+    n_vars = inst.get("vars")
+    vars_title = f' title="{_esc(metrics_plain)}"' if metrics_plain else ""
 
     best = _best_value(inst)
     best_str = _fmt_num(best)
@@ -538,23 +599,17 @@ def _instance_row(inst, problem_id, problem_name, columns) -> str:
     if best_str == "-" and inst.get("lambda_count"):
         best_cell = f'<span style="color:var(--muted)">{_esc(inst["lambda_count"])} λ</span>'
 
-    src = inst.get("best_source_url")
-    src_cell = (
-        f'<a class="dl" href="{_esc(src)}" target="_blank" rel="noopener">'
-        f'{_esc(inst.get("best_source_label") or inst.get("best_source_type") or "source")}</a>'
-        if src else "-"
-    )
     raw = inst.get("raw_url")
-    raw_cell = f'<a class="dl" href="{_esc(raw)}" target="_blank" rel="noopener">↓ raw</a>' if raw else "-"
+    raw_cell = f'<a class="dl" href="{_esc(raw)}" target="_blank" rel="noopener">{_raw_label(raw)}</a>' if raw else "-"
 
     return f"""
                 <tr data-export-key="{_esc(str(problem_id) + '::' + inst['name'])}">
                     <td><a class="rlink mono" href="instance.html?problem={_esc(problem_id)}&amp;name={_esc(inst['name'])}">{_esc(inst['name'])}</a></td>
-                    <td><a class="badge b-type" href="problem/{_esc(problem_id)}/">{_esc(_pad(problem_id))} {_esc(problem_name)}</a></td>
-                    <td class="notes-cell" title="{_esc(metrics_plain)}">{metrics_text or "-"}</td>
+                    <td><a class="badge b-type" href="problem/{_esc(problem_id)}/">{_esc(_pad(problem_id))}<span class="pb-name"> {_esc(problem_name)}</span></a></td>
+                    <td class="num"{vars_title}>{_fmt_num(n_vars) if n_vars is not None else "-"}</td>
                     <td class="num">{best_cell}</td>
-                    <td>{src_cell}</td>
                     <td>{_status_pill(inst.get('status'))}</td>
+                    <td>{_quantum_cell(inst.get('quantum'))}</td>
                     <td>{raw_cell}</td>
                 </tr>"""
 
@@ -584,7 +639,14 @@ def _render_instances(html_text: str, instances_groups, problems) -> str:
         pname = group.get("name", "")
         for inst in group.get("instances", []):
             rows.append((inst, pid, pname, columns))
-    rows.sort(key=lambda r: _instance_sort_key(r[0]["name"]))
+    # The default order: problem class, then model size (unknown last), then
+    # name; compareDefault in instances.js.
+    rows.sort(key=lambda r: (
+        str(r[1]),
+        r[0].get("vars") is None,
+        r[0].get("vars") or 0,
+        _instance_sort_key(r[0]["name"]),
+    ))
     total = len(rows)
     page = rows[:_INST_PAGE]
     body = "".join(_instance_row(inst, pid, pname, cols) for inst, pid, pname, cols in page)
@@ -649,15 +711,15 @@ def _render_submissions(html_text: str, submission_groups, problems) -> str:
         profile = group.get("profile") or {}
         cat = group.get("category") or classify_submission(profile)
         problem_label = f"{_pad(pid)} - {problem['name']}" if problem else "-"
-        n_inst = len(group.get("instances") or [])
+        n_inst = _instance_count(group)
         date = sub_date(group)
         rows.append(f"""
                 <tr data-export-key="{_esc(str(pid) + '::' + group['id'])}">
                     <td><a class="rlink" href="submission.html?problem={_esc(pid)}&amp;id={_esc(group['id'])}" title="{_esc(group['id'])}">{_esc(_submission_method(group.get('source_dir') or group.get('id')))}</a></td>
                     <td><a class="badge b-type" href="problem/{_esc(pid)}/">{_esc(problem_label)}</a></td>
                     <td>{_cat_badge(cat)}</td>
-                    <td>{_esc(profile.get('submitter') or '-')}</td>
-                    <td>{_esc(profile.get('affiliation') or '-')}</td>
+                    <td class="sub-who">{_submitter_html(profile.get('submitter'))}</td>
+                    <td>{_affiliation_html(profile.get('affiliation'))}</td>
                     <td class="mono">{_esc(date or '-')}</td>
                     <td class="num">{n_inst:,}</td>
                 </tr>""")
@@ -667,7 +729,7 @@ def _render_submissions(html_text: str, submission_groups, problems) -> str:
     html_text = _replace_container(html_text, "sub-tbody", body)
 
     # Stat tiles (JS recomputes these; pre-fill the final values).
-    total_inst = sum(len(g.get("instances") or []) for g in groups)
+    total_inst = sum(_instance_count(g) for g in groups)
     n_problems = len({g.get("problem_id") for g in groups})
     n_authors = len({(g.get("profile") or {}).get("submitter") for g in groups if (g.get("profile") or {}).get("submitter")})
     html_text = _set_element_text(html_text, "sub-stat-packages", f"{len(groups):,}")
@@ -687,18 +749,18 @@ def _render_submissions(html_text: str, submission_groups, problems) -> str:
 LB_LEGEND = (
     "Records are grouped by problem — expand a section for its table. One record per "
     "instance, from the best-known records. "
-    "\u2605 First found: the first submission that reached the best value with a solution file (the dot is its paradigm). "
-    "\u26a1 Fastest: of the submissions that reached it, the one with the lowest reported "
+    "First found: the first submission that reached the best value with a solution file (the dot is its paradigm). "
+    "Fastest: of the submissions that reached it, the one with the lowest reported "
     "time to solution (TTS: the time a run needs to reach the value, as reported; not total runtime). "
-    "\u2713 Proved by: the first to prove the value optimal; \u2713\u1d47 = by a reported bound alone. "
+    "Proved by: the first to prove the value optimal; <span class=\"rec-ico rec-bound\" aria-hidden=\"true\"></span> = by a reported bound alone. "
     "Bound: the tightest reported bound on the optimum of an unproven instance (\u2265 when minimising, "
     "\u2264 when maximising). Times and bounds are reported by the submitters and are not checked. "
     "Subs: feasible submissions for the instance."
 )
-PROOF_TIP_SOL = "Proven optimal: the optimality bound reported with a run that reached this value"
 PROOF_TIP_BND = "Proven optimal by a reported optimality bound alone; bounds are not checked"
-PROOF_TIP_REF = "Proven optimal by the curated reference solution"
 
+
+_BOUND_TIP = "Tightest reported bound on the optimum of an instance not yet proven optimal; reported by submitters and not checked"
 
 LB_TTS_TIP = (
     "Time to solution (TTS): the time a run needs to reach the best-known value, as reported by the submitter (mean over runs). Not total runtime, and not normalised for hardware."
@@ -711,19 +773,15 @@ def _feasible_count(raw_subs) -> int:
 
 
 def _fmt_sec(v) -> str:
-    """Port of ``fmtSec`` in instance.js (lbFmtSec in leaderboard.js)."""
+    """A runtime in seconds for a table cell: always three decimals, "<0.001"
+    for a positive time that would round to zero, "-" for a non-number. The
+    unit is in the column header. Port of ``fmtSeconds`` in common.js."""
     v = _cnum(v)
     if v is None:
         return "-"
-    a = abs(v)
-    if a != 0 and (a >= 1e5 or a < 1e-3):
-        mant, _, exp = f"{v:.1e}".partition("e")
-        return f"{mant}e{'-' if exp.startswith('-') else '+'}{int(exp[1:])} s"
-    dp = 3 if a < 0.01 else 2 if a < 10 else 1 if a < 1000 else 0
-    s = f"{v:,.{dp}f}"
-    if "." in s:
-        s = s.rstrip("0").rstrip(".")
-    return f"{s} s"
+    if 0 < v < 0.0005:
+        return "&lt;0.001"
+    return f"{v:,.3f}"
 
 
 def _lb_credit_html(pid, credit) -> str:
@@ -732,9 +790,11 @@ def _lb_credit_html(pid, credit) -> str:
         return "—"
     if credit.get("dir") == "reference":
         return '<span style="color:var(--muted)" title="Curated reference solution">reference</span>'
-    name = credit.get("submitter") or credit["dir"]
+    full = credit.get("submitter") or ""
+    name = short_submitter(full) or credit["dir"]
+    title = f'{full} ({credit["dir"]})' if full else credit["dir"]
     return (f'<a class="rlink" href="submission.html?problem={_esc(pid)}&amp;id={_esc(credit["dir"])}" '
-            f'title="{_esc(credit["dir"])}">{_esc(name)}</a>')
+            f'title="{_esc(title)}">{_esc(name)}</a>')
 
 
 def _lb_attribution_record(pid, inst, raw_subs, minimize=True):
@@ -776,17 +836,16 @@ _MUTED_DASH = '<span style="color:var(--muted)">—</span>'
 
 
 def _lb_proved_html(pid, r) -> str:
-    """The ✓ cell: the proof kind as a symbol, then the prover (lbProvedHtml)."""
+    """The "Proved by" cell: the prover, followed by the hollow seal when the
+    proof is a reported bound alone (lbProvedHtml)."""
     proved = r["proved"]
     if not proved:
         return _MUTED_DASH
-    if proved.get("dir") == "reference":
-        sym = f'<span class="lb-sym lb-sym-ok" title="{PROOF_TIP_REF}">✓</span>'
-    elif r["proof"] == "bound":
-        sym = f'<span class="lb-sym lb-sym-ok" title="{PROOF_TIP_BND}">✓ᵇ</span>'
-    else:
-        sym = f'<span class="lb-sym lb-sym-ok" title="{PROOF_TIP_SOL}">✓</span>'
-    return f"{sym} {_lb_credit_html(pid, proved)}"
+    who = _lb_credit_html(pid, proved)
+    if proved.get("dir") != "reference" and r["proof"] == "bound":
+        return (f'{who}<span class="rec-ico rec-bound rec-after" role="img" '
+                f'aria-label="by a reported bound alone" title="{PROOF_TIP_BND}"></span>')
+    return who
 
 
 def _lb_bound_html(r) -> str:
@@ -810,11 +869,10 @@ def _lb_record_row(r) -> str:
         dot = (f'<span class="lb-pdot" title="{_esc(c["label"])}">'
                f'<span class="cat-dot" style="background:{c["color"]}"></span></span>')
     else:
-        dot = ""
+        dot = '<span class="lb-pdot"></span>'  # empty slot: the names line up
     if r["fastest"]:
         fastest = _lb_credit_html(pid, r["fastest"])
         secs = _fmt_sec(r["fastest"].get("time_to_solution"))
-        secs = secs[:-2] if secs.endswith(" s") else secs
         tts = f'<span class="mono" title="{_esc(LB_TTS_TIP)}">{secs}</span>'
     else:
         fastest = tts = _MUTED_DASH
@@ -842,7 +900,7 @@ def _lb_problem_section(pid, pname, records, open_section: bool) -> str:
     n = len(records)
     n_proven = sum(1 for r in records if r["proved"])
     proven_chip = (f'<span class="lb-sec-best" title="Records proven optimal">'
-                   f'✓ {n_proven:,}</span>') if n_proven else ""
+                   f'{n_proven:,} proven</span>') if n_proven else ""
     rows = "".join(_lb_record_row(r) for r in records)
     return f"""<details class="lb-prob-section"{' open' if open_section else ''} data-problem="{_esc(pid)}">
         <summary>
@@ -855,11 +913,11 @@ def _lb_problem_section(pid, pname, records, open_section: bool) -> str:
             <tr>
                 <th>Instance</th>
                 <th style="text-align:right" title="Best-known objective">Best</th>
-                <th title="First submission that reached the best value; the dot is its paradigm">★ First found</th>
+                <th title="First submission that reached the best value; the dot is its paradigm">First found</th>
                 <th>Date</th>
-                <th title="Lowest reported time to solution among the submissions that reached the best value">⚡ Fastest</th>
+                <th title="Lowest reported time to solution among the submissions that reached the best value">Fastest</th>
                 <th style="text-align:right" title="{_esc(LB_TTS_TIP)}">TTS (s)</th>
-                <th title="First to prove the best value optimal; ✓ᵇ = by a reported bound alone">✓ Proved by</th>
+                <th title="First to prove the best value optimal; the hollow seal marks a proof by a reported bound alone">Proved by</th>
                 <th style="text-align:right" title="Tightest reported bound on the optimum of an unproven instance (not checked)">Bound</th>
                 <th style="text-align:right" title="Feasible submissions for the instance">Subs</th>
             </tr>
@@ -1102,7 +1160,7 @@ def _perf_section(charts) -> str:
 def _problem_submissions_section(pid, groups) -> str:
     if not groups:
         return ('<div class="empty-state">No submissions for this problem yet. '
-                '<a class="sh-link" href="submit.html">Submit one →</a></div>')
+                '<a class="sh-link" href="submit.html">Submit one</a></div>')
 
     def sub_date(g):
         own = (g.get("profile") or {}).get("date") or ""
@@ -1122,10 +1180,10 @@ def _problem_submissions_section(pid, groups) -> str:
         rows.append(
             f'<tr>'
             f'<td><a class="rlink" href="submission.html?problem={_esc(pid)}&amp;id={_esc(g["id"])}" title="{_esc(g["id"])}">{_esc(_submission_method(g.get("source_dir") or g.get("id")))}</a></td>'
-            f'<td>{_fmt_text(prof.get("submitter"))}</td>'
+            f'<td class="sub-who">{_submitter_html(prof.get("submitter"))}</td>'
             f'<td>{_cat_badge(cat)}</td>'
             f'<td class="mono">{_esc(sub_date(g) or "-")}</td>'
-            f'<td class="num">{len(g.get("instances") or []):,}</td>'
+            f'<td class="num">{_instance_count(g):,}</td>'
             f'</tr>'
         )
     return (
@@ -1148,14 +1206,29 @@ def _problem_instance_cells(inst, columns) -> str:
     return "".join(cells)
 
 
-def _problem_instances_section(pid, instances, columns) -> str:
+def _open_bound(inst):
+    """The tightest reported bound of an unproven instance, else None (mirrors
+    openBound in problem.js)."""
+    rec = inst.get("record") or {}
+    return None if rec.get("proved_by") else rec.get("bound")
+
+
+def _problem_instances_section(pid, instances, columns, minimize=True) -> str:
     metric_head = "".join(
         ('<th style="text-align:right">' if c.get("numeric") else "<th>") + f'{_esc(c.get("label"))}</th>'
         for c in columns
     )
     ordered = sorted(instances, key=lambda i: _instance_sort_key(i.get("name", "")))
+    # The bound column appears only when some unproven instance reports one.
+    show_bound = any(_open_bound(i) is not None for i in instances)
+    bound_head = (
+        f'<th style="text-align:right" title="{_esc(_BOUND_TIP)}">{"Lower" if minimize else "Upper"} bound</th>'
+        if show_bound else ""
+    )
     rows = []
     for inst in ordered:
+        bound = _open_bound(inst)
+        bound_cell = (f'<td class="num">{_fmt_num(bound) if bound is not None else "-"}</td>' if show_bound else "")
         best = _best_value(inst)
         best_str = _fmt_num(best)
         best_cell = f"<strong>{best_str}</strong>" if inst.get("best_is_optimal") and best_str != "-" else best_str
@@ -1169,29 +1242,30 @@ def _problem_instances_section(pid, instances, columns) -> str:
             if src else "-"
         )
         raw = inst.get("raw_url")
-        raw_cell = f'<a class="dl" href="{_esc(raw)}" target="_blank" rel="noopener">↓ raw</a>' if raw else "-"
+        raw_cell = f'<a class="dl" href="{_esc(raw)}" target="_blank" rel="noopener">{_raw_label(raw)}</a>' if raw else "-"
         rows.append(
             f'<tr data-export-key="{_esc(inst["name"])}">'
             f'<td class="mono"><a class="rlink mono" href="instance.html?problem={_esc(pid)}&amp;name={_esc(inst["name"])}">{_esc(inst["name"])}</a></td>'
             f'{_problem_instance_cells(inst, columns)}'
             f'<td class="num">{best_cell}</td>'
+            f'{bound_cell}'
             f'<td>{src_cell}</td>'
             f'<td>{_status_pill(inst.get("status"))}</td>'
             f'<td>{raw_cell}</td>'
             f'</tr>'
         )
-    body = "".join(rows) or f'<tr><td colspan="{5 + len(columns)}" class="text-center padded">No instances match the search.</td></tr>'
+    body = "".join(rows) or f'<tr><td colspan="{5 + len(columns) + show_bound}" class="text-center padded">No instances match the search.</td></tr>'
     n = len(instances)
     return (
         '<div class="filters">'
         '<input type="text" class="fi-grow" id="prob-inst-search" placeholder="Search by instance name..." />'
         f'<span class="fi-count" id="prob-inst-count">{n:,} of {n:,}</span>'
-        '<button class="btn btn-ghost btn-sm" type="button" id="prob-inst-csv-btn">⬇ Download CSV</button>'
+        '<button class="btn btn-ghost btn-sm" type="button" id="prob-inst-csv-btn">Download CSV</button>'
         '</div>'
         '<div class="tw"><table><thead><tr>'
         '<th data-sort-default="asc">Name</th>'
         f'{metric_head}'
-        '<th style="text-align:right">Best objective</th><th>Source</th><th>Status</th><th>Download</th>'
+        f'<th style="text-align:right">Best objective</th>{bound_head}<th>Source</th><th>Status</th><th>Download</th>'
         '</tr></thead>'
         f'<tbody id="prob-inst-tbody">{body}</tbody></table></div>'
     )
@@ -1274,12 +1348,12 @@ def render_problem_detail(p, figure_svg=None) -> str:
     if perf:
         parts.append(_collapsible("Performance", perf))
     parts.append(_collapsible("Submissions", _problem_submissions_section(pid, groups), len(groups)))
-    parts.append(_collapsible("Instances", _problem_instances_section(pid, instances, columns), p.get("instance_count")))
+    parts.append(_collapsible("Instances", _problem_instances_section(pid, instances, columns, minimize), p.get("instance_count")))
 
     github = p.get("github_url")
     parts.append(
         '<div class="hero-actions" style="margin-top:1.5rem">'
-        + (f'<a class="btn btn-ghost" href="{_esc(github)}" target="_blank" rel="noopener">View on GitHub ↗</a>' if github else "")
+        + (f'<a class="btn btn-ghost" href="{_esc(github)}" target="_blank" rel="noopener">View on GitHub</a>' if github else "")
         + '<a class="btn btn-navy" href="leaderboard.html">View Leaderboard</a>'
         '<a class="btn btn-ghost" href="instances.html">Browse All Instances</a></div>'
     )
@@ -1299,6 +1373,7 @@ def render_overview_pages(out_dir, site_data) -> None:
       * ``submission_groups``— all submission packages across problems
       * ``instance_subs``    — {problem_id: {instance_name: [submission rows]}}
       * ``landscape``        — {"mip": <svg>, "qubo": <svg>} home-page scatters
+      * ``progress``         — {"timeline": <html>, "frontier": <html>} home-page plots
     """
     out_dir = Path(out_dir)
     index = site_data["index"]
@@ -1313,7 +1388,9 @@ def render_overview_pages(out_dir, site_data) -> None:
 
     pages = {
         "problems.html": lambda h: _render_problems(h, problems),
-        "index.html": lambda h: _render_index(h, problems, index, landscape, submission_groups),
+        "index.html": lambda h: _render_index(
+            h, problems, index, landscape, submission_groups, site_data.get("progress")
+        ),
         "instances.html": lambda h: _render_instances(h, instances_groups, problems),
         "submissions.html": lambda h: _render_submissions(h, submission_groups, problems),
         "leaderboard.html": lambda h: _render_leaderboard(h, problems, lb_instances_groups, instance_subs),

@@ -7,6 +7,8 @@ const {
     fmtNum: qFmtNum,
     fmtInt: qFmtInt,
     fmtText: qFmtText,
+    submitterHtml: qSubmitterHtml,
+    instanceCount: qInstanceCount,
     fmtDate: qFmtDate,
     parseDate: qParseDate,
     submissionDate: qSubmissionDate,
@@ -266,7 +268,7 @@ function collapsibleSection(title, bodyHtml, count = null) {
 // package's detail page; mirrors the global submissions table, scoped here.
 function submissionsSection(p, groups) {
     if (!groups.length) {
-        return `<div class="empty-state">No submissions for this problem yet. <a class="sh-link" href="submit.html">Submit one →</a></div>`;
+        return `<div class="empty-state">No submissions for this problem yet. <a class="sh-link" href="submit.html">Submit one</a></div>`;
     }
     const sorted = [...groups].sort((a, b) => {
         const ta = qParseDate(qSubmissionDate(a));
@@ -281,10 +283,10 @@ function submissionsSection(p, groups) {
             // The package name already carries the date + author; show the method.
             return `<tr>
                 <td><a class="rlink" href="${qSubmissionUrl(p.id, g.id)}" title="${qEsc(g.id)}">${qEsc(qSubmissionMethod(g))}</a></td>
-                <td>${qFmtText(prof.submitter)}</td>
+                <td class="sub-who">${qSubmitterHtml(prof.submitter)}</td>
                 <td title="${qEsc((qCATS[cat] || qCATS.classical).label)}">${qCatBadge(cat)}</td>
                 <td class="mono">${qEsc(qFmtDate(qSubmissionDate(g)))}</td>
-                <td class="num">${(g.instances || []).length.toLocaleString()}</td>
+                <td class="num">${qInstanceCount(g).toLocaleString()}</td>
             </tr>`;
         })
         .join("");
@@ -466,7 +468,7 @@ async function initProblemPage() {
                 <div class="filters">
                     <input type="text" class="fi-grow" id="prob-inst-search" placeholder="Search by instance name..." />
                     <span class="fi-count" id="prob-inst-count">${(p.instances || []).length.toLocaleString()} of ${(p.instances || []).length.toLocaleString()}</span>
-                    <button class="btn btn-ghost btn-sm" type="button" id="prob-inst-csv-btn">⬇ Download CSV</button>
+                    <button class="btn btn-ghost btn-sm" type="button" id="prob-inst-csv-btn">Download CSV</button>
                 </div>
                 <div class="tw">
                     <table>
@@ -475,6 +477,7 @@ async function initProblemPage() {
                                 <th data-sort-default="asc">Name</th>
                                 ${metricHead}
                                 <th style="text-align:right">Best objective</th>
+                                ${problemShowsBound(p) ? `<th style="text-align:right" title="${BOUND_TIP}">${p.minimize !== false ? "Lower" : "Upper"} bound</th>` : ""}
                                 <th>Source</th>
                                 <th>Status</th>
                                 <th>Download</th>
@@ -485,7 +488,7 @@ async function initProblemPage() {
                 </div>`, p.instance_count)}
 
             <div class="hero-actions" style="margin-top:1.5rem">
-                ${p.github_url ? `<a class="btn btn-ghost" href="${qSafeHref(p.github_url)}" target="_blank" rel="noopener">View on GitHub ↗</a>` : ""}
+                ${p.github_url ? `<a class="btn btn-ghost" href="${qSafeHref(p.github_url)}" target="_blank" rel="noopener">View on GitHub</a>` : ""}
                 <a class="btn btn-navy" href="leaderboard.html">View Leaderboard</a>
                 <a class="btn btn-ghost" href="instances.html">Browse All Instances</a>
             </div>
@@ -537,10 +540,25 @@ function filteredProblemInstances(p, query) {
         .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
 }
 
+// The tightest reported bound of an unproven instance, else null. The column
+// is shown only when some instance has one (mirrors _open_bound in
+// overview_pages.py).
+const BOUND_TIP = "Tightest reported bound on the optimum of an instance not yet proven optimal; reported by submitters and not checked";
+
+function openBound(inst) {
+    const rec = inst.record || {};
+    return rec.proved_by || rec.bound == null ? null : rec.bound;
+}
+
+function problemShowsBound(p) {
+    return (p.instances || []).some((i) => openBound(i) != null);
+}
+
 function problemInstanceRowsHtml(p, list) {
     const cols = problemMetricCols(p);
+    const showBound = problemShowsBound(p);
     if (!list.length) {
-        return `<tr><td colspan="${5 + cols.length}" class="text-center padded">No instances match the search.</td></tr>`;
+        return `<tr><td colspan="${5 + cols.length + (showBound ? 1 : 0)}" class="text-center padded">No instances match the search.</td></tr>`;
     }
     return list
         .map(
@@ -549,9 +567,10 @@ function problemInstanceRowsHtml(p, list) {
                 <td class="mono"><a class="rlink mono" href="${qInstanceUrl(p.id, i.name)}">${qEsc(i.name)}</a></td>
                 ${problemMetricCells(i, cols)}
                 <td class="num">${(() => { const v = qFmtNum(i.best_value ?? i.bkv); if (v === "-" && i.lambda_count) return `<span class="muted">${qFmtInt(i.lambda_count)} λ</span>`; return i.best_is_optimal && v !== "-" ? `<strong>${v}</strong>` : v; })()}</td>
+                ${showBound ? `<td class="num">${openBound(i) != null ? qFmtNum(openBound(i)) : "-"}</td>` : ""}
                 <td>${i.best_source_url ? `<a class="dl" href="${qSafeHref(i.best_source_url)}" target="_blank" rel="noopener">${qEsc(i.best_source_label || i.best_source_type || "source")}</a>` : "-"}</td>
                 <td>${qStatusPill(i.status)}</td>
-                <td>${i.raw_url ? `<a class="dl" href="${qSafeHref(i.raw_url)}" target="_blank" rel="noopener">↓ raw</a>` : "-"}</td>
+                <td>${i.raw_url ? `<a class="dl" href="${qSafeHref(i.raw_url)}" target="_blank" rel="noopener">${/\/tree\//.test(i.raw_url) ? "folder" : "raw"}</a>` : "-"}</td>
             </tr>`,
         )
         .join("");
@@ -579,7 +598,7 @@ function downloadProblemInstancesCsv() {
     const p = currentProblem;
     if (!p) return;
     const cols = Array.isArray(p.columns) ? p.columns : [];
-    const headers = ["Instance", ...cols.map((c) => c.label), "Best objective", "Optimal", "Status", "Source", "Source URL", "Raw URL"];
+    const headers = ["Instance", ...cols.map((c) => c.label), "Best objective", "Optimal", "Bound", "Status", "Source", "Source URL", "Raw URL"];
     // Export exactly what the table shows: the current search filter, in the
     // user's chosen column-sort order.
     const query = document.getElementById("prob-inst-search")?.value || "";
@@ -591,6 +610,7 @@ function downloadProblemInstancesCsv() {
         ...cols.map((c) => (i.metrics && i.metrics[c.key] != null ? i.metrics[c.key] : "")),
         i.best_value ?? i.bkv ?? "",
         i.best_is_optimal ? "yes" : "",
+        openBound(i) ?? "",
         i.status,
         i.best_source_label || i.best_source_type || "",
         i.best_source_url || "",

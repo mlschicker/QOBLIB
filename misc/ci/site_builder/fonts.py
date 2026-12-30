@@ -12,8 +12,8 @@
 # limitations under the License.
 """Build-time font self-hosting.
 
-The site's three custom families (Syne, IBM Plex Mono, Source Serif 4) were
-loaded from Google Fonts at runtime, which costs two extra cross-origin
+The site's three custom families (STIX Two Text, Fira Sans, Fira Mono) would
+otherwise be loaded from Google Fonts at runtime, which costs two extra cross-origin
 handshakes (fonts.googleapis.com for the CSS, fonts.gstatic.com for the files)
 plus a render-blocking external stylesheet before any text can paint.
 
@@ -32,8 +32,7 @@ text plus accented author/affiliation names); the browser already fetches only
 the subset a page needs, so dropping cyrillic/greek/vietnamese just trims the
 build download, not runtime behaviour.
 
-The weight-300 Source Serif variants (roman + italic) are pruned from the
-request entirely — the stylesheet never uses weight 300.
+The request lists only the weights and styles the stylesheet uses.
 """
 
 from __future__ import annotations
@@ -44,15 +43,15 @@ import urllib.request
 from pathlib import Path
 
 # Pruned request: every weight/style the CSS actually uses, and nothing else.
-#   Syne            400/500/600/700  (body + headings)
-#   IBM Plex Mono   400/500          (mono/tabular text)
-#   Source Serif 4  roman 400 + italic 400  (hero copy, subtitles, captions)
+#   STIX Two Text    roman 400/700 + italic 400  (headings, prose, captions)
+#   Fira Sans        roman 400/500/600 + italic 400  (interface, tables)
+#   Fira Mono        400/500  (identifiers and code)
 # `display=swap` keeps text visible in a fallback until the webfont arrives.
 FONT_CSS_URL = (
     "https://fonts.googleapis.com/css2"
-    "?family=Syne:wght@400;500;600;700"
-    "&family=IBM+Plex+Mono:wght@400;500"
-    "&family=Source+Serif+4:ital,wght@0,400;1,400"
+    "?family=STIX+Two+Text:ital,wght@0,400;0,700;1,400"
+    "&family=Fira+Sans:ital,wght@0,400;0,500;0,600;1,400"
+    "&family=Fira+Mono:wght@400;500"
     "&display=swap"
 )
 
@@ -110,11 +109,12 @@ def localize_css(css_text: str, download_fn, *, keep_subsets=_KEEP_SUBSETS):
     out_blocks: list[str] = []
     files: dict[str, bytes] = {}
     # Download cache (same URL fetched once) and content dedup (identical bytes
-    # stored once). Variable fonts — Syne here — are the reason: Google's css2
-    # returns the SAME variable woff2 for every requested weight (400/500/600/700),
-    # so all four faces share one file. Without dedup we'd write it four times
-    # under different weight-named filenames, defeating the browser's own URL
-    # dedup and downloading ~148 KB of identical bytes. See module docstring.
+    # stored once). Variable fonts are the reason: for one, Google's css2 returns
+    # the SAME variable woff2 for every requested weight, so all its faces share
+    # one file. Without dedup we'd write it once per weight under different
+    # weight-named filenames, defeating the browser's own URL dedup and
+    # downloading identical bytes several times. (The current families are
+    # static, one file per weight, so this is a no-op for them.)
     by_url: dict[str, bytes] = {}
     name_by_content: dict[bytes, str] = {}
 

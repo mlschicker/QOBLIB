@@ -235,6 +235,115 @@ function fmtText(v) {
     return v == null || v === "" ? "-" : esc(v);
 }
 
+// A runtime in seconds for a table cell: always three decimals (milliseconds),
+// so a column of times lines up on the decimal point and "0.032" and "7,200.026"
+// read on one scale. A positive time that would round to zero shows as
+// "<0.001"; blank, "N/A" and other non-numbers show as "-". The unit is in
+// the column header. Mirrored by _fmt_sec() in overview_pages.py.
+function fmtSeconds(v) {
+    if (v == null || v === "") return "-";
+    const num = Number(typeof v === "string" ? v.replace(/,/g, "").trim() : v);
+    if (!Number.isFinite(num) || (typeof v === "string" && v.trim() === "")) return "-";
+    if (num > 0 && num < 0.0005) return "&lt;0.001";
+    return num.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+}
+
+// A submitter line for a table cell. Long author lists ("A. One (X), B. Two
+// (Y), C. Three (Z)") wreck column widths, so cells cite them the way a paper
+// would: one author in full, two as "One & Two", more as "One et al.".
+// Affiliation markers in (...) or [...] are dropped. The full line stays on the
+// submission page and in exports. Mirrored by short_submitter() in
+// overview_pages.py; keep the two in step.
+const NAME_PARTICLES = new Set(["van", "von", "de", "del", "della", "der", "den", "di", "da", "dos", "du", "el", "al", "la", "le", "ter", "ten", "bin", "ibn"]);
+
+function surname(person) {
+    const tokens = person.split(" ");
+    let i = tokens.length - 1;
+    while (i > 0 && NAME_PARTICLES.has(tokens[i - 1].toLowerCase())) i -= 1;
+    // A name that is all particles ("De La") is not a surname; keep it whole.
+    return i === 0 && tokens.length > 1 ? tokens[tokens.length - 1] : tokens.slice(i).join(" ");
+}
+
+function shortSubmitter(name) {
+    const full = String(name == null ? "" : name).replace(/\s+/g, " ").trim();
+    const people = full
+        .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
+        .split(/[,;&]|\s+and\s+/i)
+        .map((part) => part.replace(/\s+/g, " ").trim())
+        .filter(Boolean);
+    if (!people.length) return full;
+    if (people.length === 1) return people[0];
+    if (people.length === 2) return `${surname(people[0])} & ${surname(people[1])}`;
+    return `${surname(people[0])} et al.`;
+}
+
+// The cell markup: the short form, with the full line on hover when shortened.
+function submitterHtml(name) {
+    if (name == null || name === "") return "-";
+    const full = String(name).replace(/\s+/g, " ").trim();
+    const short = shortSubmitter(full);
+    return short === full ? esc(full) : `<span title="${esc(full)}">${esc(short)}</span>`;
+}
+
+// The organisations in a comma-joined affiliation field, in order (one entry
+// per co-author, so an org can repeat). A single org name can itself contain a
+// comma, so after splitting we heal the two cases that breaks apart:
+//   1. broken parentheses: a fragment with an unclosed "(" is merged with the
+//      following fragments until the paren closes;
+//   2. a trailing corporate suffix (Inc., Ltd, LLC, GmbH, …) severed from its
+//      org name is re-joined to the previous entry.
+// Mirrored by _split_affiliations() in overview_pages.py.
+const CORP_SUFFIX = /^(?:inc|incorporated|ltd|limited|l\.?l\.?c|l\.?l\.?p|co|corp|corporation|company|gmbh|ag|kg|s\.?a|s\.?à\.?r\.?l|sarl|b\.?v|n\.?v|plc|pty|pte|srl|s\.?r\.?l|s\.?p\.?a|oy|ab|as)\.?$/i;
+
+function splitAffiliations(raw) {
+    const parts = String(raw == null ? "" : raw).split(",").map((s) => s.trim()).filter(Boolean);
+    const healed = [];
+    let carry = "";
+    for (const p of parts) {
+        const combined = carry ? `${carry}, ${p}` : p;
+        const opens = (combined.match(/\(/g) || []).length;
+        const closes = (combined.match(/\)/g) || []).length;
+        if (opens > closes) {
+            carry = combined;
+        } else if (CORP_SUFFIX.test(combined) && healed.length) {
+            healed[healed.length - 1] += `, ${combined}`;
+            carry = "";
+        } else {
+            healed.push(combined);
+            carry = "";
+        }
+    }
+    if (carry) healed.push(carry);
+    return healed;
+}
+
+// An affiliation line for a table cell: each organisation once, without its
+// parenthesised gloss or numbering ("(1) Hartree Centre (UK)").
+function shortAffiliation(raw) {
+    const full = String(raw == null ? "" : raw).replace(/\s+/g, " ").trim();
+    const orgs = [];
+    splitAffiliations(full).forEach((org) => {
+        const name = org.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim() || org;
+        if (!orgs.includes(name)) orgs.push(name);
+    });
+    return orgs.join(", ") || full;
+}
+
+function affiliationHtml(raw) {
+    if (raw == null || raw === "") return "-";
+    const full = String(raw).replace(/\s+/g, " ").trim();
+    const short = shortAffiliation(full);
+    return short === full ? esc(full) : `<span title="${esc(full)}">${esc(short)}</span>`;
+}
+
+// How many instances a submission package covers. A package may report one
+// instance more than once (say a short and a long run), so its rows can
+// outnumber its instances; counts on the site are instances, not rows.
+// Mirrored by _instance_count() in overview_pages.py.
+function instanceCount(group) {
+    return new Set(((group && group.instances) || []).map((row) => row.instance)).size;
+}
+
 // Populate a problem-class filter <select> with one <option> per problem.
 //
 // Idempotent: the overview pages PRE-RENDER these options server-side (so the
@@ -533,7 +642,7 @@ function showError(el, msg) {
 function modelLinks(models) {
     if (!models || !models.length) return "";
     return models
-        .map((m) => `<a class="dl" href="${safeHref(m.raw_url)}" target="_blank" rel="noopener">↓ ${esc(m.format)}</a>`)
+        .map((m) => `<a class="dl" href="${safeHref(m.raw_url)}" target="_blank" rel="noopener">${esc(m.format)}</a>`)
         .join(" ");
 }
 
@@ -546,21 +655,15 @@ function detailModelList(models) {
             (m) => `
             <div class="resource-item">
                 <div class="resource-head">
-                    <div>
-                        <div class="resource-title">${esc(m.name)}</div>
-                        <div class="resource-sub">${esc(m.approach || "model")} · ${esc(m.format)}</div>
-                    </div>
-                    <a class="dl" href="${safeHref(m.raw_url)}" target="_blank" rel="noopener">↓ download</a>
-                </div>
-                <div class="resource-meta">
-                    <span class="badge b-tag">${esc(m.kind || "model")}</span>
-                    ${m.size_bytes != null ? `<span class="badge b-tag">${fmtBytes(m.size_bytes)}</span>` : ""}
+                    <div class="resource-title">${esc(m.name)}</div>
+                    <div class="resource-sub">${[m.approach || "model", m.format, m.size_bytes != null ? fmtBytes(m.size_bytes) : ""].filter(Boolean).map(esc).join(", ")}</div>
+                    <a class="dl" href="${safeHref(m.raw_url)}" target="_blank" rel="noopener">Download</a>
                 </div>
                 ${m.description_md ? `
                 <details>
                     <summary>Model description</summary>
                     <div class="resource-desc">${renderMarkdown(m.description_md)}</div>
-                    ${m.description_url ? `<div><a class="dl" href="${safeHref(m.description_url)}" target="_blank" rel="noopener">View README ↗</a></div>` : ""}
+                    ${m.description_url ? `<div><a class="dl" href="${safeHref(m.description_url)}" target="_blank" rel="noopener">View README</a></div>` : ""}
                 </details>` : ""}
             </div>`
         )
@@ -574,7 +677,9 @@ function detailModelList(models) {
 //   solved (proven optimal) · best-known (matched the best value, unproven) ·
 //   open (everything else — no feasible solution, or only a worse feasible one).
 function problemCard(p) {
-    const total = p.instance_count || 0;
+    // Bar denominator: progress_total where the build provides it (Portfolio's
+    // bars count per-λ variants, not data sets), else the instance count.
+    const total = p.progress_total || p.instance_count || 0;
     const pct = (n) => (total ? (100 * (n || 0)) / total : 0);
 
     // The "Classical" bar counts instances solved classically (reference solution
@@ -800,17 +905,14 @@ function setupMobileNav() {
     btn.className = "nav-toggle";
     btn.setAttribute("aria-label", "Toggle navigation menu");
     btn.setAttribute("aria-expanded", "false");
-    btn.textContent = "☰";
 
     const close = () => {
         nav.classList.remove("open");
         btn.setAttribute("aria-expanded", "false");
-        btn.textContent = "☰";
     };
     btn.addEventListener("click", () => {
         const open = nav.classList.toggle("open");
         btn.setAttribute("aria-expanded", open ? "true" : "false");
-        btn.textContent = open ? "✕" : "☰";
     });
     // Collapse after choosing a destination.
     navInner.querySelectorAll(".nav-links a").forEach((a) => a.addEventListener("click", close));
@@ -837,7 +939,6 @@ function applyTheme(theme) {
     }
     document.querySelectorAll(".theme-toggle").forEach((btn) => {
         const dark = theme === "dark";
-        btn.textContent = dark ? "☀" : "☾";
         btn.setAttribute("aria-pressed", dark ? "true" : "false");
         btn.title = dark ? "Switch to light mode" : "Switch to dark mode";
     });
@@ -867,27 +968,6 @@ function initTheme() {
             applyTheme(currentTheme() === "dark" ? "light" : "dark");
         });
     });
-}
-
-function animateCount(id, target) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    // Clear any in-progress animation from a previous call on the same element.
-    if (el._animTimer) { clearInterval(el._animTimer); el._animTimer = null; }
-    el.classList.remove("loading-val");
-    // Respect reduced-motion: jump straight to the final value, no count-up.
-    const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (target === 0 || reduceMotion) {
-        el.textContent = Number(target || 0).toLocaleString();
-        return;
-    }
-    let cur = 0;
-    const step = Math.ceil(target / 30);
-    el._animTimer = setInterval(() => {
-        cur = Math.min(cur + step, target);
-        el.textContent = cur.toLocaleString();
-        if (cur >= target) { clearInterval(el._animTimer); el._animTimer = null; }
-    }, 30);
 }
 
 // Reset every header to its base label, then mark `activeTh` with a ▲/▼ arrow and
@@ -976,7 +1056,8 @@ function enableTableSorting(root = document, options = {}) {
             if (Number.isFinite(ts)) return { type: "number", value: ts };
         }
 
-        const compact = normalizeNumeric(text);
+        // "<0.001" (a runtime below the shown precision) sorts as its limit.
+        const compact = normalizeNumeric(text.replace(/^<\s*/, ""));
         if (/^[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(compact)) {
             const n = Number(compact);
             if (Number.isFinite(n)) return { type: "number", value: n };
@@ -1194,8 +1275,11 @@ function footerDataTarget() {
     // is no single "submissions" payload to download — fall through to the
     // site-wide index.json rather than mislabel the leaderboard file.
     if (page === "problem.html" && pid) return { href: `data/problems/${pid}/instances.json`, label: "Download this problem's data" };
-    if (page === "instance.html" && pid) return { href: `data/problems/${pid}/instance_submissions.json`, label: "Download this instance's data" };
-    if (page === "submission.html" && pid) return { href: `data/problems/${pid}/submission_groups.json`, label: "Download this submission's data" };
+    // These two files cover the whole problem, not the one instance or package
+    // on screen, and the label says so. submission.js swaps the submission
+    // page's link for the package's own folder on GitHub once it knows it.
+    if (page === "instance.html" && pid) return { href: `data/problems/${pid}/instance_submissions.json`, label: "Download this problem's submission data" };
+    if (page === "submission.html" && pid) return { href: `data/problems/${pid}/submission_groups.json`, label: "Download this problem's submission data" };
     // Home, problems, instances and submit are overview pages backed by index.json.
     return { href: "data/index.json", label: "Download site data" };
 }
@@ -1204,8 +1288,22 @@ function updateFooterDataLink() {
     const link = document.querySelector('.site-footer a[href*="data/"]');
     if (!link) return;
     const { href, label } = footerDataTarget();
+    link.dataset.footerData = "";
     link.setAttribute("href", href);
     link.textContent = label;
+}
+
+// Point the footer link somewhere a page knows better than the default, e.g.
+// the submission page at its package folder on GitHub.
+function setFooterDataLink(href, label, { external = false } = {}) {
+    const link = document.querySelector(".site-footer a[data-footer-data]");
+    if (!link || !href) return;
+    link.setAttribute("href", href);
+    link.textContent = label;
+    if (external) {
+        link.setAttribute("target", "_blank");
+        link.setAttribute("rel", "noopener");
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1543,6 +1641,13 @@ window.QOBLIB = {
     niceLogAxis,
     fmtMaybeNum,
     fmtText,
+    fmtSeconds,
+    shortSubmitter,
+    submitterHtml,
+    setFooterDataLink,
+    instanceCount,
+    splitAffiliations,
+    affiliationHtml,
     parseDate,
     fmtDate,
     submissionDate,
@@ -1580,7 +1685,6 @@ window.QOBLIB = {
     initCommon,
     initTheme,
     applyTheme,
-    animateCount,
     toCsv,
     downloadCsv,
     orderRowsByTable,

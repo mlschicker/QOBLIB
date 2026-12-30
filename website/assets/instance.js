@@ -5,8 +5,10 @@ const {
     safeHref: qSafeHref,
     fmtNum: qFmtNum,
     fmtInt: qFmtInt,
-    fmtMaybeNum: qFmtMaybeNum,
+    fmtSeconds: qFmtSeconds,
     fmtText: qFmtText,
+    shortSubmitter: qShortSubmitter,
+    submitterHtml: qSubmitterHtml,
     parseDate: qParseDate,
     fmtDate: qFmtDate,
     niceLinearTicks: qNiceLinearTicks,
@@ -41,57 +43,79 @@ const CAT_ORDER = ["classical", "quantum_sim", "quantum_hw"];
 // it faster later, who proved it optimal and how, and the tightest bound.
 // ---------------------------------------------------------------------------
 
-const TTS_TIP = "Later submissions that reached the value with a lower time to solution (TTS) than every earlier one, oldest first. Time to solution (TTS): the time a run needs to reach the best-known value, as reported by the submitter (mean over runs). Not total runtime, and not normalised for hardware.";
+const TTS_TIP = "The lowest reported time to solution among the submissions that reached the value. Time to solution (TTS): the time a run needs to reach the best-known value, as reported by the submitter (mean over runs). Not total runtime, and not normalised for hardware.";
 
 function creditHtml(pid, credit) {
     if (!credit) return "-";
     if (credit.dir === "reference") return "Reference solution";
-    const name = `<a class="rlink" href="${qSubmissionUrl(pid, credit.dir)}" title="${qEsc(credit.dir)}">${qEsc(credit.submitter || credit.dir)}</a>`;
+    const name = `<a class="rlink" href="${qSubmissionUrl(pid, credit.dir)}" title="${qEsc(credit.submitter ? `${credit.submitter} (${credit.dir})` : credit.dir)}">${qEsc(qShortSubmitter(credit.submitter) || credit.dir)}</a>`;
     return credit.date ? `${name} <span class="mono">${qEsc(qFmtDate(credit.date))}</span>` : name;
 }
 
 function attributionHtml(pid, inst, minimize) {
     const rec = inst.record;
     if (!rec || !rec.found_by) return "";
-    const tts = (c) => (c.time_to_solution != null
-        ? ` <span style="color:var(--muted)">· TTS</span> <span class="mono">${fmtSec(Number(c.time_to_solution))}</span>`
-        : "");
-    const faster = (rec.faster || []).map((c) => `${creditHtml(pid, c)}${tts(c)}`).join("<br>");
+    // Only the fastest: the last of the `faster` progression, else the first
+    // finder if it reported a time (the same rule as the leaderboard's
+    // "Fastest" column). The table below marks every submission that was
+    // faster in its day.
+    const progression = rec.faster || [];
+    const fastestBy = progression.length
+        ? progression[progression.length - 1]
+        : (rec.found_by.dir !== "reference" && rec.found_by.time_to_solution != null ? rec.found_by : null);
+    const fastest = fastestBy
+        ? `<span class="mono">${qFmtSeconds(fastestBy.time_to_solution)} s</span> <span style="color:var(--muted);font-weight:400">by</span> ${creditHtml(pid, fastestBy)}`
+        : "";
     let proved = '<span style="color:var(--muted)">Not proven</span>';
     if (rec.proved_by) {
-        const sym = rec.proof === "bound"
-            ? '<span class="lb-sym lb-sym-ok" title="Proven optimal by a reported optimality bound alone; bounds are not checked">✓ᵇ</span>'
-            : '<span class="lb-sym lb-sym-ok" title="Proven optimal">✓</span>';
-        proved = `${sym} ${creditHtml(pid, rec.proved_by)}${rec.proof === "bound" ? ' <span style="color:var(--muted)">(by a reported bound alone)</span>' : ""}`;
+        proved = `${creditHtml(pid, rec.proved_by)}${rec.proof === "bound" ? '<span class="rec-ico rec-bound rec-after" aria-hidden="true"></span><span class="rec-tag" title="Bounds are not checked">by a reported bound alone</span>' : ""}`;
     }
     let bound = "";
     if (!rec.proved_by && rec.bound != null) {
         const rel = minimize ? "≥" : "≤";
         bound = `<div class="mr"><span class="mk">Bound</span><span class="mv">optimum ${rel} ${qFmtNum(rec.bound)} <span style="color:var(--muted)">reported by</span> ${creditHtml(pid, rec.bound_by)} <span style="color:var(--muted)">(not checked)</span></span></div>`;
     }
+    // Rows only: they join the instance's fact sheet (see renderLambdaBody).
     return `
-            <div class="ss-title">Best-known record</div>
-            <div class="d-meta">
-                <div class="mr"><span class="mk">★ First found by</span><span class="mv">${creditHtml(pid, rec.found_by)}${rec.found_by.dir !== "reference" ? tts(rec.found_by) : ""}</span></div>
-                ${faster ? `<div class="mr"><span class="mk" title="${TTS_TIP}">⚡ Faster TTS</span><span class="mv">${faster}</span></div>` : ""}
-                <div class="mr"><span class="mk">✓ Proved optimal by</span><span class="mv">${proved}</span></div>
-                ${bound}
-            </div>`;
+                <div class="mr"><span class="mk">First found by</span><span class="mv">${creditHtml(pid, rec.found_by)}</span></div>
+                <div class="mr"><span class="mk">Proved optimal by</span><span class="mv">${proved}</span></div>
+                ${fastest ? `<div class="mr"><span class="mk" title="${TTS_TIP}">Fastest TTS</span><span class="mv">${fastest}</span></div>` : ""}
+                ${bound}`;
 }
 
-// Credit markers for one submission row: ★ first found, ⚡ faster, ✓ proved.
-function creditMarks(rec, s) {
-    if (!rec || !s._source_dir) return "";
+// What a submission row is credited with on this instance. The "Record"
+// column draws one icon per credit (see .rec-ico in styles.css), each in its
+// own fixed slot so a kind of credit reads down the column.
+const CREDIT_ICONS = [
+    ["found", "rec-found", "First found", "First to reach the best-known value"],
+    ["fast", "rec-fast", "Faster", "Reached the best-known value with a lower time to solution (TTS) than every earlier submission"],
+    ["proved", "rec-proved", "Proved", "First to prove the value optimal"],
+    ["bound", "rec-bound", "Proved by bound", "First to prove the value optimal, by a reported bound alone (bounds are not checked)"],
+];
+const CREDIT_SLOTS = [["found"], ["fast"], ["proved", "bound"]];
+
+function creditKinds(rec, s) {
+    if (!rec || !s._source_dir) return [];
     const dir = s._source_dir;
-    let out = "";
-    if (rec.found_by?.dir === dir) out += ' <span title="First to reach the best-known value">★</span>';
-    if ((rec.faster || []).some((c) => c.dir === dir)) out += ' <span title="Reached the best-known value with a lower time to solution (TTS) than every earlier submission">⚡</span>';
-    if (rec.proved_by?.dir === dir) {
-        out += rec.proof === "bound"
-            ? ' <span title="First to prove the value optimal, by a reported bound alone">✓ᵇ</span>'
-            : ' <span title="First to prove the value optimal">✓</span>';
-    }
-    return out;
+    const kinds = [];
+    if (rec.found_by?.dir === dir) kinds.push("found");
+    if ((rec.faster || []).some((c) => c.dir === dir)) kinds.push("fast");
+    if (rec.proved_by?.dir === dir) kinds.push(rec.proof === "bound" ? "bound" : "proved");
+    return kinds;
+}
+
+function creditIcon(kind) {
+    const [, cls, label, tip] = CREDIT_ICONS.find(([k]) => k === kind);
+    return `<span class="rec-ico ${cls}" role="img" aria-label="${label}" title="${tip}"></span>`;
+}
+
+function creditIconsHtml(kinds) {
+    if (!kinds.length) return "";
+    const slots = CREDIT_SLOTS.map((options) => {
+        const kind = options.find((k) => kinds.includes(k));
+        return kind ? creditIcon(kind) : '<span class="rec-ico"></span>';
+    });
+    return `<span class="rec-icons">${slots.join("")}</span>`;
 }
 
 function catOf(s) {
@@ -129,6 +153,8 @@ function fmtTick(v) {
     return Number(v.toFixed(dp)).toLocaleString();
 }
 
+// Seconds for a chart axis or tooltip: compact, precision follows magnitude.
+// Table cells and the fact sheet use the fixed-precision fmtSeconds instead.
 function fmtSec(v) {
     const a = Math.abs(v);
     if (a !== 0 && (a >= 1e5 || a < 1e-3)) return v.toExponential(1) + " s";
@@ -689,9 +715,9 @@ function buildFrontierChart(points) {
 function frontierChartCard(points) {
     const svg = buildFrontierChart(points);
     if (!svg) return "";
-    return `<section class="tw chart-card">
+    return `<section class="tw chart-card frontier-card">
         <div class="chart-head">
-            <div><h3>Efficient frontier</h3><p>Best objective at each risk-aversion λ across the sweep. Each point is one λ instance; the ringed point is the λ shown below.</p></div>
+            <div><h3>Efficient frontier</h3><p>Best objective at each risk-aversion λ. The ringed point is the λ shown below.</p></div>
         </div>
         ${svg}
     </section>`;
@@ -742,8 +768,8 @@ function renderSubmissionPlots(p, inst, submissions) {
         const svg = buildConvergenceChart(series, { yLog: false });
         if (svg) {
             plot1 = convChartCard(
-                "Best objective value over submission time",
-                `Best objective reached so far by each approach as submissions arrived (${minimize ? "lower is better, so the line only decreases" : "higher is better, so the line only increases"}).`,
+                "Best objective over time",
+                `Best value each approach had reached as submissions arrived (${minimize ? "lower" : "higher"} is better).`,
                 series,
                 svg,
             );
@@ -779,18 +805,16 @@ function renderSubmissionPlots(p, inst, submissions) {
         plot2 =
             timePlot(
                 ttsItems,
-                "Fastest time to solution (TTS) to reach the optimum over submission time",
-                "Best (lowest) reported TTS so far per approach, among submissions that reached the optimum. " +
-                    "TTS: the time a run needs to reach the value, as reported (mean over runs); not total runtime. " +
-                    "Where no TTS was reported, total runtime stands in (faded, dotted marker); it can only overstate the TTS. " +
-                    "A reported TTS of 0 is shown on a separate 0 row below the log scale.",
+                "Fastest time to solution",
+                "Lowest reported time to solution (TTS) among submissions that reached the optimum. " +
+                    "Where none was reported, total runtime stands in.",
                 true,
             ) +
             timePlot(
                 rtItems,
-                "Fastest total runtime to reach the optimum over submission time",
-                "Best (lowest) total runtime so far per approach, among submissions that reached the optimum. " +
-                    "Total runtime covers the whole run, including overhead such as queueing, compilation or repeated shots.",
+                "Fastest total runtime",
+                "Lowest total runtime among submissions that reached the optimum, " +
+                    "including queueing, compilation and repeated shots.",
             );
     }
 
@@ -853,10 +877,8 @@ function renderSubmissionPlots(p, inst, submissions) {
             const svg = buildTsChart(incumbentSeries, minimize, Number.isFinite(bkv) ? bkv : null);
             const nRuns = incumbentSeries.reduce((n, s) => n + s.runs.length, 0);
             const hasMultiRun = incumbentSeries.some((s) => s.runs.length > 1);
-            const envNote = hasMultiRun
-                ? " Bold line = best-run envelope; faint dashed lines = individual runs."
-                : "";
-            const desc = `Incumbent objective vs. wall-clock time per submission (${nRuns} run${nRuns === 1 ? "" : "s"} total).${envNote} Click a legend entry to solo/toggle.`;
+            const envNote = hasMultiRun ? " Bold: best run; dashed: individual runs." : "";
+            const desc = `Incumbent objective over wall-clock time, ${nRuns} run${nRuns === 1 ? "" : "s"}.${envNote} Click a legend entry to isolate it.`;
             incumbentCard = chartCard(svg, incumbentSeries, "Objective time series", desc);
         }
 
@@ -866,9 +888,8 @@ function renderSubmissionPlots(p, inst, submissions) {
         if (approxSeries.length) {
             const svg = buildApproxChart(approxSeries);
             const desc =
-                "Reconstruction residual (squared normalized Frobenius norm) vs. the number of " +
-                "permutation matrices used, for methods that build the decomposition incrementally. " +
-                "Lower is better; residual 0 = exact reconstruction. Click a legend entry to solo/toggle.";
+                "Reconstruction residual (squared normalized Frobenius norm) against the number of " +
+                "permutation matrices used; 0 is exact. Click a legend entry to isolate it.";
             approxCard = chartCard(svg, approxSeries, "Approximation progress", desc);
         }
 
@@ -994,12 +1015,6 @@ async function initInstancePage() {
             const nFeasible = parseMaybeNumber(submission?.n_feasible);
             return Number.isFinite(nFeasible) && nFeasible === 0;
         };
-        const rankSymbol = (rank) => {
-            if (rank === 1) return "▲";
-            if (rank === 2) return "◆";
-            if (rank === 3) return "●";
-            return "·";
-        };
         const isSameObjective = (value, target) => {
             const v = parseMaybeNumber(value);
             if (!Number.isFinite(target) || !Number.isFinite(v)) return false;
@@ -1122,12 +1137,9 @@ async function initInstancePage() {
                     </div>
                 </div>
                 <p class="lambda-help">
-                    This instance shares one dataset across a sweep of risk-aversion weights λ.
-                    A larger λ penalises portfolio risk more heavily relative to return, so each λ
-                    is a distinct objective — together they trace the risk–return efficient frontier
-                    below. Objectives are minimised (lower is better; values are negative expected
-                    return net of risk and costs). Pick a λ to see its models, submissions and best
-                    known value.
+                    One data set, solved for each risk-aversion weight λ: a larger λ penalises
+                    risk more heavily, so every λ is its own minimisation problem. Pick one to
+                    see its models, submissions and best-known value.
                 </p>
             </div>`
             : "";
@@ -1153,47 +1165,57 @@ async function initInstancePage() {
                 ? `<div class="mr"><span class="mk">Risk λ</span><span class="mv">${qEsc(viewInst.risk_lambda)}</span></div>`
                 : "";
 
+            // The reference objective earns its own entry only when it differs
+            // from the best one (a submission has since improved on it).
+            const bestObjective = viewInst.best_value ?? viewInst.bkv;
+            const refObjective = viewInst.reference_solution_value;
+            const refRow = refObjective != null && !isSameObjective(refObjective, parseMaybeNumber(bestObjective))
+                ? `<div class="mr"><span class="mk">Reference objective</span><span class="mv">${qFmtNum(refObjective)}</span></div>`
+                : "";
+
+            // Both downloads are the raw file. An instance that is a folder of
+            // files has no single raw file, so its button says where it leads.
+            const solutionUrl = viewInst.reference_solution_raw_url || viewInst.reference_solution_url;
+            const isFolderUrl = (url) => /\/tree\//.test(String(url));
+
+            // One fact sheet: the instance's size, its best value, and who holds
+            // the record. Submission and model counts sit in their section titles;
+            // submissions come before the models, which are reference material.
             return `
-            <div class="d-meta">
+            <div class="d-meta d-facts">
                 ${metricRows}
                 ${lambdaRow}
-                <div class="mr"><span class="mk">Best objective</span><span class="mv">${qFmtNum(viewInst.best_value ?? viewInst.bkv)}</span></div>
-                <div class="mr"><span class="mk">Reference objective</span><span class="mv">${viewInst.reference_solution_value != null ? qFmtNum(viewInst.reference_solution_value) : "-"}</span></div>
-                <div class="mr"><span class="mk">Submissions</span><span class="mv">${subs.length}</span></div>
-                <div class="mr"><span class="mk">Models</span><span class="mv">${(viewInst.models || []).length}</span></div>
+                <div class="mr"><span class="mk">Best objective</span><span class="mv">${qFmtNum(bestObjective)}</span></div>
+                ${refRow}
+                ${attributionHtml(p.id, viewInst, p.minimize !== false)}
             </div>
 
             <div class="hero-actions" style="margin:1rem 0 1.5rem">
-                ${viewInst.raw_url ? `<a class="btn btn-ghost" href="${qSafeHref(viewInst.raw_url)}" target="_blank" rel="noopener">Download Instance</a>` : ""}
-                ${viewInst.reference_solution_url ? `<a class="btn btn-ghost" href="${qSafeHref(viewInst.reference_solution_url)}" target="_blank" rel="noopener">Download Solution</a>` : ""}
+                ${viewInst.raw_url ? `<a class="btn btn-ghost" href="${qSafeHref(viewInst.raw_url)}" target="_blank" rel="noopener">${isFolderUrl(viewInst.raw_url) ? "Instance files on GitHub" : "Download instance"}</a>` : ""}
+                ${solutionUrl ? `<a class="btn btn-ghost" href="${qSafeHref(solutionUrl)}" target="_blank" rel="noopener">Download solution</a>` : ""}
             </div>
-
-            ${attributionHtml(p.id, viewInst, p.minimize !== false)}
 
             ${renderFrontier(childIdx)}
 
             ${renderSubmissionPlots(p, viewInst, subs)}
 
-            <div class="ss-title">Uploaded Models (${(viewInst.models || []).length})</div>
-            ${qDetailModelList(viewInst.models || [])}
-
             <div class="ss-title">Submissions (${subs.length})</div>
             ${
                 subs.length
                     ? `<div class="tw">
-                        <table>
+                        <table class="sub-table" data-sort-exclude="details,record">
                             <thead>
                                 <tr>
                                     <th style="text-align:center" data-sort-type="number">Rank</th>
+                                    <th class="sub-rec-col" title="What the submission is credited with on this instance; see the key under the table">Record</th>
                                     <th style="text-align:right">Objective</th>
                                     <th>Submitter</th>
                                     <th>Date</th>
-                                    <th>Approach</th>
                                     <th>Type</th>
-                                    <th>Reference</th>
+                                    <th>Approach</th>
                                     <th style="text-align:right" title="Time to solution: the time a run needs to reach its best objective, as reported (mean over runs)">TTS (s)</th>
-                                    <th style="text-align:right" title="Total runtime as reported (mean over runs)">Total runtime (s)</th>
-                                    <th>Remarks</th>
+                                    <th style="text-align:right" title="Total runtime as reported (mean over runs)">Runtime (s)</th>
+                                    <th class="sub-toggle-col"><span class="sr-only">Details</span></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1202,18 +1224,38 @@ async function initInstancePage() {
                                         (s, idx) => {
                                             const infeasible = isInfeasibleSubmission(s);
                                             const showObjective = !(isMarketSplit && infeasible);
+                                            // Long free text (reference, remarks, workflow,
+                                            // hardware) stays out of the row until asked for:
+                                            // it opens under the approach via the row's toggle.
+                                            const notes = [
+                                                ["Reference", s.reference],
+                                                ["Remarks", s.remarks],
+                                                ["Workflow", s.workflow],
+                                                ["Hardware", s.hardware],
+                                            ].filter(([, text]) => text != null && String(text).trim() !== "");
+                                            const notesId = `sub-notes-${childIdx}-${idx}`;
+                                            const submitter = qSubmitterHtml(s.submitter || s.author);
+                                            // A package with several rows here (a short and a
+                                            // long run) is credited once, on its best-ranked row.
+                                            const firstRowOfPackage = !s._source_dir || subs.findIndex((o) => o._source_dir === s._source_dir) === idx;
+                                            const credits = !viewInst.record
+                                                ? (firstBestKnownSubmission === s ? ["found"] : [])
+                                                : (firstRowOfPackage ? creditKinds(viewInst.record, s) : []);
                                             return `
                                             <tr>
-                                                <td class="mono" style="text-align:center">${idx + 1} ${rankSymbol(idx + 1)}${viewInst.record ? creditMarks(viewInst.record, s) : (firstBestKnownSubmission === s ? " ★" : "")}</td>
-                                                <td class="num" style="font-weight:600">${showObjective ? qFmtNum(s.value) : "-"}</td>
-                                                <td>${s._source_dir ? `<a class="rlink" href="${qSubmissionUrl(p.id, s._source_dir)}">${qFmtText(s.submitter || s.author)}</a>` : qFmtText(s.submitter || s.author)}</td>
+                                                <td class="mono" style="text-align:center">${idx + 1}</td>
+                                                <td class="sub-rec-col">${creditIconsHtml(credits)}</td>
+                                                <td class="num" style="font-weight:600">${showObjective ? qFmtNum(s.value) : "-"}${infeasible ? ' <span class="badge b-tag">infeasible</span>' : ""}</td>
+                                                <td class="sub-who"><div class="sub-clamp">${s._source_dir ? `<a class="rlink" href="${qSubmissionUrl(p.id, s._source_dir)}">${submitter}</a>` : submitter}</div></td>
                                                 <td class="mono">${qEsc(qFmtDate(s.date))}</td>
-                                                <td>${qFmtText(s.modeling_approach || s.algorithm_type)}</td>
-                                                <td title="${qEsc((qCATS[catOf(s)] || qCATS.classical).label)}">${catBadge(catOf(s))}</td>
-                                                <td title="${qEsc(s.reference || "")}">${qFmtText(s.reference)}</td>
-                                                <td class="num">${qFmtMaybeNum(s.time_to_solution)}</td>
-                                                <td class="num">${qFmtMaybeNum(s.runtime_total)}</td>
-                                                <td>${infeasible ? '<span class="badge b-tag">infeasible</span> ' : ""}${(() => { const full = s.remarks || s.workflow || s.hardware || ""; if (!full) return "-"; const short = full.length > 80 ? full.slice(0, 80) + "…" : full; return full.length > 80 ? `<span class="remarks-short" title="Click to expand">${qEsc(short)}</span><span class="remarks-full" hidden>${qEsc(full)}</span><button class="remarks-toggle" type="button" aria-expanded="false" aria-label="Expand remarks">▾</button>` : qEsc(full); })()}</td>
+                                                <td class="sub-type" title="${qEsc((qCATS[catOf(s)] || qCATS.classical).label)}">${catBadge(catOf(s))}</td>
+                                                <td class="sub-how">
+                                                    <div class="sub-clamp">${qFmtText(s.modeling_approach || s.algorithm_type)}</div>
+                                                    ${notes.length ? `<dl class="sub-notes" id="${notesId}" hidden>${notes.map(([label, text]) => `<dt>${label}</dt><dd>${qEsc(text)}</dd>`).join("")}</dl>` : ""}
+                                                </td>
+                                                <td class="num">${qFmtSeconds(s.time_to_solution)}</td>
+                                                <td class="num">${qFmtSeconds(s.runtime_total)}</td>
+                                                <td class="sub-toggle-col">${notes.length ? `<button class="sub-toggle" type="button" aria-expanded="false" aria-controls="${notesId}" aria-label="Show reference and remarks" title="Show reference and remarks"></button>` : ""}</td>
                                             </tr>`;
                                         },
                                     )
@@ -1221,10 +1263,15 @@ async function initInstancePage() {
                             </tbody>
                         </table>
                     </div>
-                    <div class="table-legend" style="margin:.25rem 0 .6rem;color:var(--muted)">Rank markers: 1 ▲, 2 ◆, 3 ●. ${viewInst.record ? "★ = first to reach the best-known value, ⚡ = reached it with a lower time to solution (TTS) than every earlier submission, ✓ = first to prove it optimal (✓ᵇ: by a reported bound alone; bounds are not checked)." : "★ = first submission to reach the best known/best submitted objective."}</div>
+                    <div class="table-legend" style="margin:.25rem 0 .6rem;color:var(--muted)">${viewInst.record
+                        ? `${creditIcon("found")} first to reach the best-known value. ${creditIcon("fast")} reached it with a lower time to solution (TTS) than every earlier submission. ${creditIcon("proved")} first to prove it optimal; ${creditIcon("bound")} by a reported bound alone (bounds are not checked).`
+                        : `${creditIcon("found")} first submission to reach the best known or best submitted objective.`}</div>
                     `
                     : '<div class="empty-state">No submissions are available for this instance yet.</div>'
-            }`;
+            }
+
+            <div class="ss-title">Uploaded models (${(viewInst.models || []).length})</div>
+            ${qDetailModelList(viewInst.models || [])}`;
         };
 
         container.innerHTML = `
@@ -1232,11 +1279,9 @@ async function initInstancePage() {
             ${instNavHtml}
             <div class="dh">
                 <div>
-                    <div class="d-num">${String(p.id).padStart(2, "0")} / ${qEsc(p.slug)}</div>
                     <h1 class="d-title">${qEsc(inst.name)}</h1>
                     <div class="d-sub">${qEsc(p.name)}</div>
                     <div class="pcard-foot">
-                        <a class="badge b-type" href="${qProblemUrl(p.id)}" title="Open the ${qEsc(p.name)} problem overview">${String(p.id).padStart(2, "0")} ${qEsc(p.name)}</a>
                         ${qStatusPill(inst.status)}
                         ${inst.vars != null ? `<span class="badge b-vars">${qFmtInt(inst.vars)} vars</span>` : ""}
                         ${sweep ? `<span class="badge b-tag">${sweep.filter((c) => c.risk_lambda !== "n/a").length} λ</span>` : ""}
@@ -1274,19 +1319,21 @@ async function initInstancePage() {
             });
         }
 
-        // Expandable remarks toggle (delegated on the container, so it survives
-        // λ-body re-renders).
+        // Per-row details toggle in the submissions table (delegated on the
+        // container, so it survives λ-body re-renders): shows the row's reference
+        // and remarks and lifts the two-line clamp on its long cells.
         container.addEventListener("click", (e) => {
-            const btn = e.target.closest(".remarks-toggle");
+            const btn = e.target.closest(".sub-toggle");
             if (!btn) return;
-            const cell = btn.parentElement;
-            const shortEl = cell.querySelector(".remarks-short");
-            const fullEl = cell.querySelector(".remarks-full");
-            const expanded = btn.getAttribute("aria-expanded") === "true";
-            if (shortEl) shortEl.hidden = !expanded ? true : false;
-            if (fullEl) fullEl.hidden = !expanded ? false : true;
-            btn.setAttribute("aria-expanded", expanded ? "false" : "true");
-            btn.textContent = expanded ? "▾" : "▴";
+            const row = btn.closest("tr");
+            const open = btn.getAttribute("aria-expanded") !== "true";
+            btn.setAttribute("aria-expanded", open ? "true" : "false");
+            const label = open ? "Hide reference and remarks" : "Show reference and remarks";
+            btn.setAttribute("aria-label", label);
+            btn.title = label;
+            row.classList.toggle("is-open", open);
+            const notes = row.querySelector(".sub-notes");
+            if (notes) notes.hidden = !open;
         });
 
         // Instance search/jump widget

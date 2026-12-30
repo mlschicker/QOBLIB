@@ -208,7 +208,7 @@ function rowTemplate(row) {
     <div class="srow" id="srow-${row.id}" data-rid="${row.id}">
         <div class="srow-top">
             <span class="srow-num">Row #${row.idx}</span>
-            <button class="srow-del" type="button" data-action="remove-row" data-rid="${row.id}" title="Remove this row">✕ Remove row</button>
+            <button class="srow-del" type="button" data-action="remove-row" data-rid="${row.id}" title="Remove this row">Remove row</button>
         </div>
         <div class="srow-head">
             <div class="ff">
@@ -672,8 +672,8 @@ function validateAll() {
     const blocks = [];
     if (shErrors.length || shWarns.length) {
         blocks.push(`<div class="vblock"><div class="vb-head">Shared details</div>${
-            shErrors.map((m) => `<div class="vmsg verr">✕ ${qEsc(m)}</div>`).join("") +
-            shWarns.map((m) => `<div class="vmsg vwarn">⚠ ${qEsc(m)}</div>`).join("")
+            shErrors.map((m) => `<div class="vmsg verr">Error: ${qEsc(m)}</div>`).join("") +
+            shWarns.map((m) => `<div class="vmsg vwarn">Warning: ${qEsc(m)}</div>`).join("")
         }</div>`);
     }
 
@@ -694,20 +694,20 @@ function validateAll() {
         if (statusEl) {
             if (res.errors.length) statusEl.innerHTML = `<span class="pill-err">${res.errors.length} error${res.errors.length > 1 ? "s" : ""}</span>`;
             else if (res.warns.length) statusEl.innerHTML = `<span class="pill-warn">${res.warns.length} warning${res.warns.length > 1 ? "s" : ""}</span>`;
-            else statusEl.innerHTML = `<span class="pill-ok">✓ valid</span>`;
+            else statusEl.innerHTML = `<span class="pill-ok">valid</span>`;
         }
 
         const label = r.problemId && r.instance ? `${String(r.problemId).padStart(2, "0")} / ${r.instance}` : `Row #${r.idx}`;
         if (res.errors.length || res.warns.length) {
             blocks.push(`<div class="vblock"><div class="vb-head">${qEsc(label)}</div>${
-                res.errors.map((m) => `<div class="vmsg verr">✕ ${qEsc(m)}</div>`).join("") +
-                res.warns.map((m) => `<div class="vmsg vwarn">⚠ ${qEsc(m)}</div>`).join("")
+                res.errors.map((m) => `<div class="vmsg verr">Error: ${qEsc(m)}</div>`).join("") +
+                res.warns.map((m) => `<div class="vmsg vwarn">Warning: ${qEsc(m)}</div>`).join("")
             }</div>`);
         }
     });
 
     if (summary) {
-        if (totalErr === 0 && totalWarn === 0) summary.innerHTML = '<span class="pill-ok">✓ all checks pass</span>';
+        if (totalErr === 0 && totalWarn === 0) summary.innerHTML = '<span class="pill-ok">all checks pass</span>';
         else summary.innerHTML = `${totalErr ? `<span class="pill-err">${totalErr} error${totalErr > 1 ? "s" : ""}</span>` : ""} ${totalWarn ? `<span class="pill-warn">${totalWarn} warning${totalWarn > 1 ? "s" : ""}</span>` : ""}`;
     }
     if (valList) {
@@ -723,7 +723,7 @@ function runCheck() {
     if (errs === 0) {
         const panel = document.getElementById("validation-panel");
         if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
-        showToast("All checks pass ✓");
+        showToast("All checks pass");
         return;
     }
     // Send keyboard / AT users straight to the first problem rather than making

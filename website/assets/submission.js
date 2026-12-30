@@ -9,9 +9,13 @@ const {
     loadProblemSubmissionGroups: qLoadProblemSubmissionGroups,
     instanceUrl: qInstanceUrl,
     problemUrl: qProblemUrl,
+    safeHref: qSafeHref,
+    catBadge: qCatBadge,
     showError: qShowError,
     initCommon: qInitCommon,
     setPageMeta: qSetPageMeta,
+    setFooterDataLink: qSetFooterDataLink,
+    fmtSeconds: qFmtSeconds,
 } = window.QOBLIB;
 
 function fmtMaybeNum(v) {
@@ -46,32 +50,33 @@ const RUNTIME_BREAKDOWN = [
     { key: "runtime_other", label: "Other HW (s)" },
 ];
 
-function fileDisplayName(path) {
-    if (!path) return "submission file";
-    const parts = String(path).split("/").filter(Boolean);
-    if (!parts.length) return String(path);
-    if (parts.length === 1) return parts[0];
-    return `${parts[parts.length - 2]}/${parts[parts.length - 1]}`;
-}
-
+// The package's shared metadata, in display order, with a fixed place for
+// each field so every submission page reads the same way: who (one line each),
+// then the short facts three to a row, then the free-text fields as prose.
+// Paradigm is not listed: it is the badge under the title.
 const PROFILE_FIELDS = [
-    ["Submitter", "submitter"],
-    ["Affiliation", "affiliation"],
-    ["Date", "date"],
-    ["Reference", "reference"],
-    ["Modeling approach", "modeling_approach"],
-    ["Algorithm type", "algorithm_type"],
-    ["Paradigm", "paradigm"],
-    ["Workflow", "workflow"],
-    ["Hardware", "hardware"],
-    ["Success threshold", "success_threshold"],
-    ["Remarks", "remarks"],
+    ["Submitter", "submitter", "line"],
+    ["Affiliation", "affiliation", "line"],
+    ["Date", "date", "fact"],
+    ["Algorithm type", "algorithm_type", "fact"],
+    ["Success threshold", "success_threshold", "fact"],
+    ["Modeling approach", "modeling_approach", "prose"],
+    ["Hardware", "hardware", "prose"],
+    ["Workflow", "workflow", "prose"],
+    ["Reference", "reference", "prose"],
+    ["Remarks", "remarks", "prose"],
 ];
+
+// "N/A" is the CSV template's placeholder for "not reported": nothing to show.
+function isBlank(v) {
+    const text = v == null ? "" : String(v).trim();
+    return text === "" || /^n\/?a$/i.test(text);
+}
 
 function profileEntries(profile) {
     return PROFILE_FIELDS
-        .map(([label, key]) => [label, key === "date" ? normalizeDate(profile?.[key]) : profile?.[key]])
-        .filter(([, val]) => val != null && String(val).trim() !== "");
+        .map(([label, key, kind]) => [label, key === "date" ? normalizeDate(profile?.[key]) : profile?.[key], kind])
+        .filter(([, val]) => !isBlank(val));
 }
 
 // Render the date in the canonical YYYY-MM-DD form, but leave empty values
@@ -80,24 +85,41 @@ function normalizeDate(v) {
     return v == null || String(v).trim() === "" ? v : qFmtDate(v);
 }
 
-function valueByLabel(entries, label) {
-    const found = entries.find((item) => item[0] === label);
-    return found ? found[1] : "";
+// Escape free text and turn the http(s) URLs in it into links (references are
+// mostly a URL, often inside a sentence). Trailing punctuation stays outside.
+function linkify(text) {
+    return String(text)
+        .split(/(https?:\/\/[^\s<>"')\]]+)/g)
+        .map((part, i) => {
+            if (i % 2 === 0) return qEsc(part);
+            const tail = (part.match(/[.,;:]+$/) || [""])[0];
+            const url = tail ? part.slice(0, -tail.length) : part;
+            return `<a href="${qSafeHref(url)}" target="_blank" rel="noopener">${qEsc(url)}</a>${qEsc(tail)}`;
+        })
+        .join("");
 }
 
-function renderDetailGrid(entries) {
+// One fact sheet for the whole package. A field's place depends on what it is
+// (see PROFILE_FIELDS), never on how long its value happens to be.
+function renderFactSheet(entries) {
     if (!entries.length) {
         return '<div class="empty-state">No metadata provided for this submission.</div>';
     }
-    return `<div class="meta-grid">${entries
-        .map(
-            ([label, val]) => `
-                <div class="meta-item">
-                    <div class="meta-k">${qEsc(label)}</div>
-                    <div class="meta-v">${qEsc(String(val))}</div>
-                </div>`,
-        )
-        .join("")}</div>`;
+    const row = ([label, val, kind]) => {
+        if (kind === "prose") {
+            return `<div class="mr mr-wide"><span class="mk">${qEsc(label)}</span><span class="mv mv-prose">${linkify(val)}</span></div>`;
+        }
+        const wide = kind === "line" ? " mr-wide" : "";
+        return `<div class="mr${wide}"><span class="mk">${qEsc(label)}</span><span class="mv">${qEsc(String(val))}</span></div>`;
+    };
+    return `<div class="d-meta d-facts">${entries.map(row).join("")}</div>`;
+}
+
+function packageFolderUrl(group, sourceDir) {
+    const fileUrl = (group.source_urls || [])[0];
+    const marker = `/${sourceDir}/`;
+    const cut = fileUrl ? fileUrl.indexOf(marker) : -1;
+    return cut < 0 ? "" : fileUrl.slice(0, cut + marker.length - 1).replace("/blob/", "/tree/");
 }
 
 async function initSubmissionPage() {
@@ -126,76 +148,79 @@ async function initSubmissionPage() {
         // Fill the date from the package name when the submission's own date is
         // missing/unparseable (see submissionDate), so the detail page shows it.
         const entries = profileEntries({ ...(group.profile || {}), date: qSubmissionDate(group) });
-        const sourceFiles = group.source_files || [];
         const sourceDir = group.source_dir || submissionId;
         qSetPageMeta({ title: `${sourceDir} · ${problem.name} — QOBLIB` });
-        const sourceFileCount = sourceFiles.length;
 
-        const instances = [...(group.instances || [])].sort((a, b) => String(a.instance || "").localeCompare(String(b.instance || "")));
-        const instanceSubmissionMap = new Map();
+        const instances = [...(group.instances || [])].sort((a, b) =>
+            String(a.instance || "").localeCompare(String(b.instance || "")) || Number(a.value) - Number(b.value));
+        // A package may report one instance more than once (a short and a long
+        // run, say), so keep every CSV row per instance and hand each table row
+        // the one with its objective value, not just the first.
+        const csvRowsByInstance = new Map();
         Object.values(problem.instance_submissions || {}).flat().forEach((row) => {
-            if ((row?._source_dir || "") === sourceDir && row.instance && !instanceSubmissionMap.has(row.instance)) {
-                instanceSubmissionMap.set(row.instance, row);
-            }
+            if ((row?._source_dir || "") !== sourceDir || !row.instance) return;
+            if (!csvRowsByInstance.has(row.instance)) csvRowsByInstance.set(row.instance, []);
+            csvRowsByInstance.get(row.instance).push(row);
         });
+        const takeCsvRow = (row) => {
+            const pool = csvRowsByInstance.get(row.instance) || [];
+            const at = pool.findIndex((c) => Number(c.value) === Number(row.value));
+            return pool.splice(at < 0 ? 0 : at, 1)[0] || {};
+        };
+        const rowsPerInstance = new Map();
+        instances.forEach((row) => rowsPerInstance.set(row.instance, (rowsPerInstance.get(row.instance) || 0) + 1));
+        const distinctInstances = rowsPerInstance.size;
+        const repeated = [...rowsPerInstance.values()].filter((n) => n > 1).length;
 
-        const summaryRows = [
-            ["Submitted instances", String(instances.length)],
-            ["Source package", sourceDir],
-            ["CSV files", String(sourceFileCount)],
-            ["Submitter", valueByLabel(entries, "Submitter")],
-            ["Date", valueByLabel(entries, "Date")],
-            ["Approach", valueByLabel(entries, "Modeling approach") || valueByLabel(entries, "Algorithm type")],
-        ].filter(([, v]) => v != null && String(v).trim() !== "");
+        const folderUrl = packageFolderUrl(group, sourceDir);
+        // The package's own files are the data behind this page.
+        qSetFooterDataLink(folderUrl, "This submission's files on GitHub", { external: true });
 
         container.innerHTML = `
             <a class="back" href="submissions.html">← Back to Submissions</a>
             <div class="dh">
                 <div>
-                    <div class="d-num">${String(problem.id).padStart(2, "0")} / submission package</div>
                     <h1 class="d-title">${qEsc(submissionId)}</h1>
-                    <div class="d-sub">${qEsc(problem.name)}</div>
-                    <div class="hero-actions submission-links" style="margin-top:0.6rem">
-                        <a class="btn btn-ghost" href="${qProblemUrl(problem.id)}">Problem Overview</a>
-                        <a class="btn btn-ghost" href="submissions.html">All Submissions</a>
-                        <a class="btn btn-ghost" href="leaderboard.html">Leaderboard</a>
+                    <div class="d-sub"><a href="${qProblemUrl(problem.id)}">${qEsc(problem.name)}</a></div>
+                    <div class="pcard-foot">
+                        ${group.category ? qCatBadge(group.category) : ""}
                     </div>
-                </div>
-                <div class="d-meta">
-                    ${summaryRows
-                        .map(([label, value]) => {
-                            // Free-text fields can be long, so let them span the
-                            // full width instead of cramping into a half column.
-                            const wide = ["Source package", "Submitter", "Approach"].includes(label);
-                            return `<div class="mr${wide ? " mr-wide" : ""}"><span class="mk">${qEsc(label)}</span><span class="mv">${qEsc(String(value))}</span></div>`;
-                        })
-                        .join("") || '<div class="mr mr-wide"><span class="mk">Summary</span><span class="mv">No metadata provided</span></div>'}
                 </div>
             </div>
 
-            <div class="ss-title">Submission Details</div>
-            ${renderDetailGrid(entries)}
+            ${renderFactSheet(entries)}
 
-            <div class="ss-title">Submitted Instances (${instances.length})</div>
+            ${folderUrl ? `<div class="hero-actions" style="margin:1rem 0 1.5rem">
+                <a class="btn btn-ghost" href="${qSafeHref(folderUrl)}" target="_blank" rel="noopener">View files on GitHub</a>
+            </div>` : ""}
+
+            <div class="ss-title">Submitted instances (${distinctInstances})</div>
+            ${repeated > 0 ? `<p class="table-legend" style="margin:-0.4rem 0 0.8rem">${instances.length} result rows: ${repeated === 1 ? "one instance was" : `${repeated} instances were`} run in more than one setting and ${repeated === 1 ? "has" : "have"} a row for each.</p>` : ""}
             ${instances.length ? (() => {
                 // Pair each instance with its CSV row once, then keep only the
                 // per-hardware runtime columns that carry a non-zero value in this
                 // submission. Total Runtime and Time to Solution are always shown;
                 // CPU/GPU/QPU/Other appear only when actually used, so a submission
                 // never shows columns of zeros for hardware it did not touch.
-                const csvRows = instances.map((row) => instanceSubmissionMap.get(row.instance) || {});
+                const csvRows = instances.map(takeCsvRow);
                 const activeCols = RUNTIME_BREAKDOWN.filter((c) => hasNonZeroRuntime(csvRows, c.key));
+                // Likewise a column that says the same on every row is noise: the
+                // bound appears only when some row reports one, and the hardware
+                // only when it differs between rows (otherwise it is in the fact
+                // sheet above).
+                const showBound = instances.some((row) => !isBlank(row.optimality_bound));
+                const showHardware = new Set(csvRows.map((r) => String(r.hardware || "").trim())).size > 1;
                 return `<div class="tw"><table>
                 <thead>
                     <tr>
                         <th data-sort-default="asc">Instance</th>
-                        <th style="text-align:right">Objective</th>
-                        <th style="text-align:right">Optimality Bound</th>
-                        <th style="text-align:right">Runtime (s)</th>
-                        <th style="text-align:right">Time to Sol. (s)</th>
-                        ${activeCols.map((c) => `<th style="text-align:right">${qEsc(c.label)}</th>`).join("")}
-                        <th>Hardware</th>
                         <th style="text-align:right">Vars</th>
+                        <th style="text-align:right">Objective</th>
+                        ${showBound ? '<th style="text-align:right">Optimality bound</th>' : ""}
+                        <th style="text-align:right" title="Time to solution: the time a run needs to reach its best objective, as reported (mean over runs)">TTS (s)</th>
+                        <th style="text-align:right" title="Total runtime as reported (mean over runs)">Runtime (s)</th>
+                        ${activeCols.map((c) => `<th style="text-align:right">${qEsc(c.label)}</th>`).join("")}
+                        ${showHardware ? "<th>Hardware</th>" : ""}
                     </tr>
                 </thead>
                 <tbody>
@@ -206,13 +231,13 @@ async function initSubmissionPage() {
                                 return `
                                 <tr>
                                     <td class="mono"><a class="rlink mono" href="${qInstanceUrl(problem.id, row.instance)}">${qEsc(row.instance)}</a></td>
-                                    <td class="num" style="font-weight:600">${fmtMaybeNum(row.value)}</td>
-                                    <td class="num">${fmtMaybeNum(row.optimality_bound)}</td>
-                                    <td class="num">${fmtMaybeNum(csvRow.runtime_total)}</td>
-                                    <td class="num">${fmtMaybeNum(csvRow.time_to_solution)}</td>
-                                    ${activeCols.map((c) => `<td class="num">${fmtMaybeNum(csvRow[c.key])}</td>`).join("")}
-                                    <td class="mono">${qEsc(csvRow.hardware || "")}</td>
                                     <td class="num">${fmtMaybeNum(csvRow.n_vars)}</td>
+                                    <td class="num" style="font-weight:600">${fmtMaybeNum(row.value)}</td>
+                                    ${showBound ? `<td class="num">${fmtMaybeNum(row.optimality_bound)}</td>` : ""}
+                                    <td class="num">${qFmtSeconds(csvRow.time_to_solution)}</td>
+                                    <td class="num">${qFmtSeconds(csvRow.runtime_total)}</td>
+                                    ${activeCols.map((c) => `<td class="num">${qFmtSeconds(csvRow[c.key])}</td>`).join("")}
+                                    ${showHardware ? `<td><div class="sub-clamp" title="${qEsc(csvRow.hardware || "")}">${qEsc(csvRow.hardware || "")}</div></td>` : ""}
                                 </tr>`;
                             }
                         )

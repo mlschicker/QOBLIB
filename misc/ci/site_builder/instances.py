@@ -128,7 +128,7 @@ def collect_portfolio_instance_sources(problem_dir: Path) -> dict[str, dict]:
 # in their own JSON files, keyed by the child ``name`` below.
 _PORTFOLIO_CHILD_FIELDS = (
     "name", "status", "best_value", "bkv", "reference_solution_value",
-    "reference_solution_url", "best_source_url", "best_source_label",
+    "reference_solution_url", "reference_solution_raw_url", "best_source_url", "best_source_label",
     "best_source_type", "best_is_optimal", "models", "record",
 )
 
