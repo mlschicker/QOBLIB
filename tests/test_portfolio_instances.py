@@ -326,5 +326,45 @@ class TestCollapsePortfolioInstances(unittest.TestCase):
         self.assertEqual(mixed["status"], "best_known")
 
 
+class TestPortfolioBarCounts(unittest.TestCase):
+    """The progress bars count per λ variant against their own denominator."""
+
+    def test_counts_cover_the_lambda_variants_only(self):
+        from site_builder.problem import _portfolio_bar_counts
+
+        def inst(name, classical, quantum="open"):
+            return {"name": name, "_classical_tier": classical, "_quantum_tier": quantum}
+
+        counts = _portfolio_bar_counts([
+            inst("a010_t10_orig_b004_l0", "optimal", "best_known"),
+            inst("a010_t10_orig_b004_l1e-02", "best_known", "found"),
+            inst("a010_t10_orig_b004_l5e-04", "found"),
+            inst("a020_t10_orig_b008_l0", "open", "optimal"),
+            # Budget-less alias: names no λ, so it is no part of the workload.
+            inst("po_a010_t10_orig", "best_known", "optimal"),
+        ])
+        self.assertEqual(counts, {
+            "progress_total": 4,
+            "solved_classical_count": 1,
+            "classical_best_known_count": 1,
+            "classical_found_count": 1,
+            "quantum_solved_count": 1,
+            "quantum_best_known_count": 1,
+            "quantum_found_count": 1,
+        })
+
+    def test_built_portfolio_bars_fit_their_total(self):
+        # Regression: per-λ counts over a data-set denominator overfilled the bar.
+        from site_builder.problem import build_problem
+
+        problem_dir = next(d for pid, d in config.find_problem_dirs() if pid == "06")
+        data = build_problem("06", problem_dir)
+        self.assertGreater(data["progress_total"], data["instance_count"])
+        for paradigm in ("solved_classical_count", "quantum_solved_count"):
+            side = "classical" if "classical" in paradigm else "quantum"
+            matched = data[paradigm] + data[f"{side}_best_known_count"] + data[f"{side}_found_count"]
+            self.assertLessEqual(matched, data["progress_total"])
+
+
 if __name__ == "__main__":
     unittest.main()

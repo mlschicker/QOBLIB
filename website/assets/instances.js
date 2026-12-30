@@ -3,172 +3,98 @@
 const {
     esc: qEsc,
     safeHref: qSafeHref,
-    fmtBytes: qFmtBytes,
     fmtNum: qFmtNum,
     loadInstancesList: qLoadInstancesList,
     niceLogAxis: qNiceLogAxis,
-    enhanceFigures: qEnhanceFigures,
     instanceUrl: qInstanceUrl,
     problemUrl: qProblemUrl,
     statusPill: qStatusPill,
     showError: qShowError,
     initCommon: qInitCommon,
     downloadCsv: qDownloadCsv,
-    orderRowsByTable: qOrderRowsByTable,
     populateProblemFilter: qPopulateProblemFilter,
 } = window.QOBLIB;
 
+// ---------------------------------------------------------------------------
+// One page, one selection. The filter bar (search, problem class, status,
+// quantum result) drives both the table and the instance map; a problem chip in
+// the map's legend sets the same problem filter. The map's own switch
+// (formulation) only chooses which model of an instance is drawn.
+// ---------------------------------------------------------------------------
+
 let allInstances = [];
-let visibleMipModels = new Set();
-let problemNames = new Map(); // padded problem id -> problem name (for the scatter legend)
+let allPoints = [];
+let problems = [];
+const instanceByKey = new Map(); // "<pid>::<name>" -> table row
+const state = { q: "", pid: "", status: "", quantum: "", form: "all", sortKey: "", sortDir: "asc" };
+
+const pad = (id) => String(id || "").padStart(2, "0");
 
 const PROBLEM_COLORS = {
-    "01": { fill: "#2E6F95", stroke: "#1C4A65" },
-    "02": { fill: "#B85C38", stroke: "#7D3D25" },
-    "03": { fill: "#5D8A66", stroke: "#3E5F45" },
-    "04": { fill: "#7A6EA8", stroke: "#514A75" },
-    "05": { fill: "#C58A24", stroke: "#875E17" },
-    "06": { fill: "#3F8D7E", stroke: "#2A6156" },
-    "07": { fill: "#A14F7A", stroke: "#6D3552" },
-    "08": { fill: "#4E7FB9", stroke: "#34577E" },
-    "09": { fill: "#B66A46", stroke: "#7E4931" },
-    "10": { fill: "#6F9E44", stroke: "#4D6D30" },
+    "01": "#2E6F95",
+    "02": "#B85C38",
+    "03": "#5D8A66",
+    "04": "#7A6EA8",
+    "05": "#C58A24",
+    "06": "#3F8D7E",
+    "07": "#A14F7A",
+    "08": "#4E7FB9",
+    "09": "#B66A46",
+    "10": "#6F9E44",
 };
 
 function colorForProblem(problemId) {
-    return PROBLEM_COLORS[String(problemId || "").padStart(2, "0")] || { fill: "#1f6f6c", stroke: "#0e4f4d" };
-}
-
-// Approaches of the same problem share the base hue but get progressively
-// lightened/darkened shades, so overlapping scatter points (and their legend
-// dots) for different model formulations of one problem stay distinguishable.
-const SHADE_STEPS = [26, -22, 50, -44];
-
-function shadeHex(hex, percent) {
-    const m = /^#?([0-9a-fA-F]{6})$/.exec(String(hex || ""));
-    if (!m || !percent) return hex;
-    const n = parseInt(m[1], 16);
-    const target = percent < 0 ? 0 : 255;
-    const p = Math.abs(percent) / 100;
-    const mix = (c) => Math.round((target - c) * p) + c;
-    const r = mix((n >> 16) & 255);
-    const g = mix((n >> 8) & 255);
-    const b = mix(n & 255);
-    return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
-}
-
-let MODEL_COLORS = new Map(); // model key -> { fill, stroke }
-
-function buildModelColors(points) {
-    const byProblem = new Map(); // pid -> ordered unique model keys
-    points.forEach((point) => {
-        const pid = String(point.problem_id || "").padStart(2, "0");
-        const key = modelKeyForPoint(point);
-        if (!byProblem.has(pid)) byProblem.set(pid, []);
-        const list = byProblem.get(pid);
-        if (!list.includes(key)) list.push(key);
-    });
-    MODEL_COLORS = new Map();
-    byProblem.forEach((keys, pid) => {
-        const base = colorForProblem(pid);
-        keys.sort((a, b) => a.localeCompare(b));
-        keys.forEach((key, i) => {
-            const amt = i === 0 ? 0 : SHADE_STEPS[(i - 1) % SHADE_STEPS.length];
-            MODEL_COLORS.set(key, { fill: shadeHex(base.fill, amt), stroke: shadeHex(base.stroke, amt) });
-        });
-    });
-}
-
-function colorForModelKey(key, problemId) {
-    return MODEL_COLORS.get(key) || colorForProblem(problemId);
+    return PROBLEM_COLORS[pad(problemId)] || "#1f6f6c";
 }
 
 function prettyModelLabel(label) {
-    return String(label || "model")
-        .replace(/_/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
+    return String(label || "model").replace(/_/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function modelKeyForPoint(point) {
-    return `${String(point.problem_id || "").padStart(2, "0")}::${String(point.model_approach || point.model_kind || point.model_label || "model")}`;
+// Every model is one of two kinds: a linear (MIP-type) program, drawn as a
+// filled dot, or a quadratic (QUBO-type) one, drawn as a ring.
+function formulationOf(point) {
+    const text = `${point.model_approach || ""} ${point.model_kind || ""}`.toLowerCase();
+    return /quadratic|unconstrained|qubo/.test(text) ? "quadratic" : "linear";
 }
 
-function renderProblemLegend(points) {
-    const legendRoot = document.getElementById("mip-chart-legend");
-    if (!legendRoot) return;
-
-    const classInfo = new Map();
-    points.forEach((point) => {
-        const pid = String(point.problem_id || "").padStart(2, "0");
-        const modelLabel = prettyModelLabel(point.model_approach || point.model_kind || point.model_label || "model");
-        const key = modelKeyForPoint(point);
-        if (!pid || !modelLabel || classInfo.has(key)) return;
-        classInfo.set(key, { pid, model: modelLabel });
-    });
-
-    const keys = [...classInfo.keys()].sort((a, b) => a.localeCompare(b));
-    if (!keys.length) {
-        legendRoot.innerHTML = "";
-        return;
-    }
-
-    if (!visibleMipModels.size) {
-        visibleMipModels = new Set(keys);
-    }
-
-    legendRoot.innerHTML = keys
-        .map((key) => {
-            const meta = classInfo.get(key) || {};
-            const color = colorForModelKey(key, meta.pid);
-            const active = visibleMipModels.has(key);
-            const problemName = problemNames.get(meta.pid) || "";
-            const problemLabel = problemName ? `${meta.pid} · ${problemName}` : meta.pid;
-            return `
-                <button type="button" class="legend-item${active ? " on" : " off"}" data-model-key="${qEsc(key)}" aria-pressed="${active ? "true" : "false"}" title="${qEsc(problemLabel)} — ${qEsc(meta.model || "model")}">
-                    <span class="dot" style="background:${qEsc(color.fill)};border-color:${qEsc(color.stroke)}"></span>
-                    <span class="legend-text"><strong>${qEsc(problemLabel)}</strong> · ${qEsc(meta.model || "model")}</span>
-                </button>`;
-        })
-        .join("");
-
-    legendRoot.querySelectorAll(".legend-item").forEach((button) => {
-        button.addEventListener("click", () => {
-            const key = String(button.dataset.modelKey || "");
-            if (!key) return;
-            const allVisible = keys.every((itemKey) => visibleMipModels.has(itemKey));
-            if (allVisible) {
-                visibleMipModels = new Set([key]);
-            } else if (visibleMipModels.has(key)) {
-                visibleMipModels.delete(key);
-                if (!visibleMipModels.size) {
-                    visibleMipModels = new Set(keys);
-                }
-            } else {
-                visibleMipModels.add(key);
-            }
-            updateMipPointVisibility();
-        });
-    });
+// A portfolio point is one λ of a data set; the table lists the data set.
+function instanceForPoint(point) {
+    const pid = pad(point.problem_id);
+    return instanceByKey.get(`${pid}::${point.name}`)
+        || instanceByKey.get(`${pid}::${String(point.name).replace(/_l[0-9.eE+-]+$/, "")}`)
+        || null;
 }
 
-function updateMipPointVisibility() {
-    const root = document.getElementById("mip-chart");
-    const legendRoot = document.getElementById("mip-chart-legend");
-    if (!root || !legendRoot) return;
+function matchesFilters(row) {
+    const q = state.q;
+    return (!q || row.name.toLowerCase().includes(q) || row.problem_name.toLowerCase().includes(q))
+        && (!state.pid || row.problem_id === state.pid)
+        && (!state.status || row.status === state.status)
+        && (!state.quantum || (state.quantum === "none" ? !row.quantum : row.quantum === state.quantum));
+}
 
-    root.querySelectorAll(".mip-pt").forEach((group) => {
-        const key = String(group.dataset.modelKey || "");
-        group.classList.toggle("hidden", !visibleMipModels.has(key));
-    });
+function pointInSelection(point) {
+    const row = instanceForPoint(point);
+    if (row) return matchesFilters(row);
+    // A model with no listed instance: only the filters it can answer apply.
+    return !state.status && !state.quantum
+        && (!state.pid || pad(point.problem_id) === state.pid)
+        && (!state.q || String(point.name).toLowerCase().includes(state.q));
+}
 
-    legendRoot.querySelectorAll(".legend-item").forEach((button) => {
-        const key = String(button.dataset.modelKey || "");
-        const active = visibleMipModels.has(key);
-        button.classList.toggle("on", active);
-        button.classList.toggle("off", !active);
-        button.setAttribute("aria-pressed", active ? "true" : "false");
-    });
+// ---------------------------------------------------------------------------
+// Instance map
+// ---------------------------------------------------------------------------
+
+const NARROW = window.matchMedia("(max-width: 640px)");
+
+// The map is drawn for the width it is shown at, not scaled down: a phone gets
+// its own taller plot with fewer, larger tick labels.
+function mapLayout() {
+    return NARROW.matches
+        ? { narrow: true, width: 360, height: 350, margin: { top: 24, right: 12, bottom: 40, left: 42 }, r: 3.2, hit: 10, xMajor: 5, yMajor: 5 }
+        : { narrow: false, width: 940, height: 440, margin: { top: 16, right: 18, bottom: 50, left: 64 }, r: 4, hit: 12, xMajor: 8, yMajor: 6 };
 }
 
 function formatDensity(v) {
@@ -178,292 +104,328 @@ function formatDensity(v) {
     return v.toLocaleString(undefined, { maximumSignificantDigits: 5 });
 }
 
-function renderMipChart(points) {
+function renderLegend() {
+    const root = document.getElementById("mip-chart-legend");
+    if (!root) return;
+    const withPoints = new Set(allPoints.map((p) => pad(p.problem_id)));
+    root.innerHTML = problems
+        .filter((p) => withPoints.has(pad(p.id)))
+        .map((p) => {
+            const pid = pad(p.id);
+            const on = state.pid === pid;
+            const off = state.pid && !on;
+            return `<button type="button" class="imap-chip${on ? " on" : ""}${off ? " off" : ""}" data-pid="${qEsc(pid)}" aria-pressed="${on ? "true" : "false"}" title="${on ? "Show all problem classes" : `Show only ${qEsc(p.name)}`}">
+                <span class="imap-chip-dot" style="background:${colorForProblem(pid)}"></span>${qEsc(pid)} ${qEsc(p.name)}
+            </button>`;
+        })
+        .join("");
+}
+
+function pointDetails(el) {
+    const pid = pad(el.dataset.problem);
+    const problem = problems.find((p) => pad(p.id) === pid);
+    return {
+        name: el.dataset.name || "",
+        url: el.dataset.url || "",
+        rows: [
+            ["Problem", problem ? `${pid} ${problem.name}` : pid],
+            ["Model", prettyModelLabel(el.dataset.model)],
+            ["Variables", qFmtNum(Number(el.dataset.vars || 0))],
+            ["Density", formatDensity(Number(el.dataset.density || 0))],
+        ],
+    };
+}
+
+function detailRowsHtml(rows) {
+    return rows
+        .map(([k, v]) => `<div class="mip-tooltip-row"><span>${qEsc(k)}</span><strong>${qEsc(v)}</strong></div>`)
+        .join("");
+}
+
+function renderMap() {
     const root = document.getElementById("mip-chart");
     if (!root) return;
-
-    const positivePoints = points.filter((p) => p.num_vars > 0 && p.density > 0);
-    buildModelColors(positivePoints);
-    // renderProblemLegend seeds visibleMipModels in the *computed* key-space
-    // (modelKeyForPoint). Do NOT pre-seed it here from the raw p.model_key field:
-    // that lives in a different key-space, so the legend items and point groups
-    // would never match — every legend entry would render "off" and its toggle
-    // would do nothing.
-    renderProblemLegend(positivePoints);
-
-    if (!positivePoints.length) {
-        root.innerHTML = '<div class="empty-state" style="padding:2rem">No LP metrics found for the current dataset.</div>';
+    const points = allPoints.filter((p) => p.num_vars > 0 && p.density > 0);
+    if (!points.length) {
+        root.innerHTML = '<div class="empty-state" style="margin:1rem">No model metrics found for the current dataset.</div>';
         return;
     }
 
-    const width = 940;
-    const height = 460;
-    const margin = { top: 16, right: 18, bottom: 52, left: 68 };
+    const L = mapLayout();
+    const { width, height, margin } = L;
     const plotW = width - margin.left - margin.right;
     const plotH = height - margin.top - margin.bottom;
-
     const log10 = (v) => Math.log(v) / Math.log(10);
 
-    const xMinRaw = Math.min(...positivePoints.map((p) => p.num_vars));
-    const xMaxRaw = Math.max(...positivePoints.map((p) => p.num_vars));
-    const yMinRaw = Math.min(...positivePoints.map((p) => p.density));
-    const yMaxRaw = Math.max(...positivePoints.map((p) => p.density));
-
-    // Tight log axes snapped to nice 1-2-5 bounds (a data max of 16 ends the axis
-    // at 20, not the next full decade 100).
-    const xAxis = qNiceLogAxis(xMinRaw, xMaxRaw, { maxMajor: 8 });
-    const yAxis = qNiceLogAxis(yMinRaw, yMaxRaw, { maxMajor: 6 });
-
-    const xMin = xAxis.lo;
-    const xMax = xAxis.hi;
-    const yMin = yAxis.lo;
-    const yMax = yAxis.hi;
-
-    // Pad the plotted domain ~5% beyond the axis bounds so points (and ticks) sit
-    // inset from the edges rather than flush against them. Ticks/grid still render
-    // at their nice values — they just no longer hug the frame.
+    // Tight log axes snapped to nice 1-2-5 bounds, padded ~5% so points and
+    // ticks sit inset from the frame.
+    const xAxis = qNiceLogAxis(Math.min(...points.map((p) => p.num_vars)), Math.max(...points.map((p) => p.num_vars)), { maxMajor: L.xMajor });
+    const yAxis = qNiceLogAxis(Math.min(...points.map((p) => p.density)), Math.max(...points.map((p) => p.density)), { maxMajor: L.yMajor });
     const PAD = 0.05;
-    const xSpan = Math.max(1e-12, log10(xMax) - log10(xMin));
-    const ySpan = Math.max(1e-12, log10(yMax) - log10(yMin));
-    const xLoP = log10(xMin) - xSpan * PAD;
-    const yLoP = log10(yMin) - ySpan * PAD;
-    const xRange = xSpan * (1 + 2 * PAD);
-    const yRange = ySpan * (1 + 2 * PAD);
+    const xSpan = Math.max(1e-12, log10(xAxis.hi) - log10(xAxis.lo));
+    const ySpan = Math.max(1e-12, log10(yAxis.hi) - log10(yAxis.lo));
+    const xLo = log10(xAxis.lo) - xSpan * PAD;
+    const yLo = log10(yAxis.lo) - ySpan * PAD;
+    const xPos = (v) => margin.left + ((log10(v) - xLo) / (xSpan * (1 + 2 * PAD))) * plotW;
+    const yPos = (v) => margin.top + (1 - (log10(v) - yLo) / (ySpan * (1 + 2 * PAD))) * plotH;
+    const f1 = (v) => v.toFixed(1);
 
-    const xPos = (v) => margin.left + ((log10(v) - xLoP) / xRange) * plotW;
-    const yPos = (v) => margin.top + (1 - (log10(v) - yLoP) / yRange) * plotH;
-
-    const formatLogTick = (v) => {
+    const tick = (v) => {
         const p = Math.round(log10(v));
-        if (p >= -2 && p <= 4) return qFmtNum(v);
-        return `1e${p}`;
+        const plain = L.narrow ? p >= -2 && p <= 3 : p >= -2 && p <= 4;
+        return plain ? qFmtNum(v) : `1e${p}`;
     };
-
-    const xTickValues = xAxis.major;
-    const yTickValues = yAxis.major;
-    const xMinorValues = xAxis.minor;
-    const yMinorValues = yAxis.minor;
-
-    const gridX = xMinorValues
-        .map((v) => `<line class="mip-grid-minor" x1="${xPos(v)}" y1="${margin.top}" x2="${xPos(v)}" y2="${height - margin.bottom}" />`)
+    const bottom = height - margin.bottom;
+    const right = width - margin.right;
+    const vline = (cls) => (v) => `<line class="${cls}" x1="${f1(xPos(v))}" y1="${margin.top}" x2="${f1(xPos(v))}" y2="${bottom}" />`;
+    const hline = (cls) => (v) => `<line class="${cls}" x1="${margin.left}" y1="${f1(yPos(v))}" x2="${right}" y2="${f1(yPos(v))}" />`;
+    const grid = (L.narrow ? "" : xAxis.minor.map(vline("mip-grid-minor")).join("") + yAxis.minor.map(hline("mip-grid-minor")).join(""))
+        + xAxis.major.map(vline("mip-grid-line")).join("")
+        + yAxis.major.map(hline("mip-grid-line")).join("");
+    const labels = xAxis.major
+        .map((v) => `<text class="mip-axis-tick" text-anchor="middle" x="${f1(xPos(v))}" y="${bottom + 15}">${qEsc(tick(v))}</text>`)
         .join("")
-        + xTickValues
-            .map((v) => `<line class="mip-grid-line" x1="${xPos(v)}" y1="${margin.top}" x2="${xPos(v)}" y2="${height - margin.bottom}" />`)
+        + yAxis.major
+            .map((v) => `<text class="mip-axis-tick" text-anchor="end" x="${margin.left - 7}" y="${f1(yPos(v) + 3.5)}">${qEsc(tick(v))}</text>`)
             .join("");
-    const gridY = yMinorValues
-        .map((v) => `<line class="mip-grid-minor" x1="${margin.left}" y1="${yPos(v)}" x2="${width - margin.right}" y2="${yPos(v)}" />`)
-        .join("")
-        + yTickValues
-            .map((v) => `<line class="mip-grid-line" x1="${margin.left}" y1="${yPos(v)}" x2="${width - margin.right}" y2="${yPos(v)}" />`)
-            .join("");
-    const labelsX = xTickValues
-        .map((v) => `<text class="mip-axis-tick" text-anchor="middle" x="${xPos(v)}" y="${height - margin.bottom + 15}">${qEsc(formatLogTick(v))}</text>`)
-        .join("");
-    const labelsY = yTickValues
-        .map((v) => `<text class="mip-axis-tick" text-anchor="end" x="${margin.left - 8}" y="${yPos(v) + 3}">${qEsc(formatLogTick(v))}</text>`)
-        .join("");
+    // On a phone the y title sits above the axis instead of running up its side.
+    const titles = L.narrow
+        ? `<text class="mip-axis-label" x="2" y="12">Density (log scale)</text>
+           <text class="mip-axis-label" text-anchor="end" x="${right}" y="${height - 6}">Variables (log scale)</text>`
+        : `<text class="mip-axis-label" text-anchor="middle" x="${margin.left + plotW / 2}" y="${height - 10}">Number of variables (log scale)</text>
+           <text class="mip-axis-label" text-anchor="middle" transform="translate(16 ${margin.top + plotH / 2}) rotate(-90)">Density (log scale)</text>`;
 
-    // Each point is a small visible dot (.mip-dot) plus a much larger transparent
-    // hit circle (.mip-point) sharing the same center. The r="4" dot alone is only
-    // ~9px across — too small to reliably hover/tap; the hit circle widens the
-    // pointer/touch target to ~24px without cluttering the scatter. The hit circle
-    // carries all the data + interaction (it sits on top, so it catches the event);
-    // the dot is inert (pointer-events:none) and gets the active/hover styling.
-    const circles = positivePoints
+    // Each point is a small visible mark (.mip-dot) under a larger transparent
+    // hit circle (.mip-point) that carries the data and the interaction.
+    const marks = points
         .map((p, idx) => {
-            const href = qInstanceUrl(p.problem_id, p.name);
-            // Use the computed key everywhere (colors, legend, and this group's
-            // data-model-key) so legend toggles reliably match their points.
-            const color = colorForModelKey(modelKeyForPoint(p), p.problem_id);
-            const cx = xPos(p.num_vars);
-            const cy = yPos(p.density);
-            const modelKey = qEsc(modelKeyForPoint(p));
-            return `
-                <g class="mip-pt" data-model-key="${modelKey}">
-                    <circle
-                        class="mip-dot"
-                        id="mip-point-${idx}"
-                        cx="${cx}"
-                        cy="${cy}"
-                        style="--p-fill:${qEsc(color.fill)};--p-stroke:${qEsc(color.stroke)}"
-                        r="4"
-                    ></circle>
-                    <circle
-                        class="mip-point"
-                        data-idx="${idx}"
-                        data-name="${qEsc(p.name)}"
-                        data-problem="${qEsc(p.problem_id)}"
-                        data-model-key="${modelKey}"
-                        data-vars="${p.num_vars}"
-                        data-density="${p.density}"
-                        data-model="${qEsc(p.model_approach || p.model_kind || "model")}"
-                        data-url="${qEsc(href)}"
-                        cx="${cx}"
-                        cy="${cy}"
-                        r="12"
-                        tabindex="0"
-                        role="link"
-                        aria-label="${qEsc(p.name)}"
-                    ></circle>
-                </g>`;
+            const pid = pad(p.problem_id);
+            const form = formulationOf(p);
+            const cx = f1(xPos(p.num_vars));
+            const cy = f1(yPos(p.density));
+            return `<g class="mip-pt" data-idx="${idx}" data-form="${form}">
+                <circle class="mip-dot${form === "quadratic" ? " ring" : ""}" cx="${cx}" cy="${cy}" r="${L.r}" style="--p-fill:${colorForProblem(pid)}"></circle>
+                <circle class="mip-point" cx="${cx}" cy="${cy}" r="${L.hit}" tabindex="0" role="link"
+                    aria-label="${qEsc(p.name)}, ${qEsc(prettyModelLabel(p.model_approach || p.model_kind))}"
+                    data-name="${qEsc(p.name)}" data-problem="${qEsc(pid)}" data-vars="${p.num_vars}" data-density="${p.density}"
+                    data-model="${qEsc(p.model_approach || p.model_kind || "model")}" data-url="${qEsc(qInstanceUrl(p.problem_id, p.name))}"></circle>
+            </g>`;
         })
         .join("");
 
     root.innerHTML = `
-        <svg viewBox="0 0 ${width} ${height}" aria-label="MIP instance scatter plot">
-            <g>
-                ${gridX}
-                ${gridY}
-                <line class="mip-axis-line" x1="${margin.left}" y1="${height - margin.bottom}" x2="${width - margin.right}" y2="${height - margin.bottom}" />
-                <line class="mip-axis-line" x1="${margin.left}" y1="${margin.top}" x2="${margin.left}" y2="${height - margin.bottom}" />
-                ${labelsX}
-                ${labelsY}
-                <text class="mip-axis-label" text-anchor="middle" x="${margin.left + plotW / 2}" y="${height - 10}">Number of Variables (log scale)</text>
-                <text class="mip-axis-label" text-anchor="middle" transform="translate(16 ${margin.top + plotH / 2}) rotate(-90)">Density (log scale)</text>
-                ${circles}
-            </g>
+        <svg class="${L.narrow ? "imap-narrow" : "imap-wide"}" viewBox="0 0 ${width} ${height}" role="group" aria-label="Instance map: model size against density">
+            ${grid}
+            <line class="mip-axis-line" x1="${margin.left}" y1="${bottom}" x2="${right}" y2="${bottom}" />
+            <line class="mip-axis-line" x1="${margin.left}" y1="${margin.top}" x2="${margin.left}" y2="${bottom}" />
+            ${labels}
+            ${titles}
+            <g id="imap-points">${marks}</g>
         </svg>
-        <div class="mip-tooltip" id="mip-tooltip">
-            <div class="mip-tooltip-title">Hover or focus a point</div>
-            <div class="mip-tooltip-row"><span>Instance</span><strong>-</strong></div>
-            <div class="mip-tooltip-row"><span>Variables</span><strong>-</strong></div>
-            <div class="mip-tooltip-row"><span>Density</span><strong>-</strong></div>
-        </div>`;
+        <div class="mip-tooltip" id="mip-tooltip" hidden></div>`;
+    root.dataset.layout = L.narrow ? "narrow" : "wide";
+    root._points = points;
 
-    const tooltip = document.getElementById("mip-tooltip");
-    const pointsEls = Array.from(root.querySelectorAll(".mip-point"));
+    wireMap(root);
+    updateMap();
+}
 
-    // Move the "active" highlight onto the *visible* dot (the sibling of the
-    // transparent hit circle that actually receives the event), since the dot is
-    // what carries the fill/radius styling.
-    const activatePoint = (el) => {
+function wireMap(root) {
+    const tooltip = root.querySelector("#mip-tooltip");
+    const svg = root.querySelector("svg");
+    const picked = document.getElementById("imap-picked");
+    let lastPointer = "mouse";
+    root.addEventListener("pointerdown", (ev) => { lastPointer = ev.pointerType || "mouse"; }, true);
+
+    const setActive = (el) => {
         root.querySelectorAll(".mip-dot.active").forEach((d) => d.classList.remove("active"));
-        el.previousElementSibling?.classList.add("active");
-        tooltip.innerHTML = `
-            <div class="mip-tooltip-title">${qEsc(el.dataset.name || "")}</div>
-            <div class="mip-tooltip-row"><span>Problem</span><strong>${qEsc(el.dataset.problem || "")}</strong></div>
-            <div class="mip-tooltip-row"><span>Model</span><strong>${qEsc(prettyModelLabel(el.dataset.model || "model"))}</strong></div>
-            <div class="mip-tooltip-row"><span>Variables</span><strong>${qEsc(qFmtNum(Number(el.dataset.vars || 0)))}</strong></div>
-            <div class="mip-tooltip-row"><span>Density</span><strong>${qEsc(formatDensity(Number(el.dataset.density || 0)))}</strong></div>`;
+        el?.previousElementSibling?.classList.add("active");
     };
 
-    pointsEls.forEach((el) => {
-        el.addEventListener("mouseenter", () => activatePoint(el));
-        el.addEventListener("focus", () => activatePoint(el));
+    // The tooltip floats next to the point, on whichever side has room.
+    const showTooltip = (el) => {
+        const d = pointDetails(el);
+        tooltip.innerHTML = `<div class="mip-tooltip-title">${qEsc(d.name)}</div>${detailRowsHtml(d.rows)}`;
+        tooltip.hidden = false;
+        const box = svg.getBoundingClientRect();
+        const wrap = root.getBoundingClientRect();
+        const vb = svg.viewBox.baseVal;
+        const x = box.left - wrap.left + (Number(el.getAttribute("cx")) / vb.width) * box.width;
+        const y = box.top - wrap.top + (Number(el.getAttribute("cy")) / vb.height) * box.height;
+        const w = tooltip.offsetWidth;
+        const h = tooltip.offsetHeight;
+        const left = x + 14 + w > wrap.width ? x - 14 - w : x + 14;
+        const top = y - 14 - h < 0 ? y + 14 : y - 14 - h;
+        tooltip.style.left = `${Math.max(4, left)}px`;
+        tooltip.style.top = `${Math.max(4, top)}px`;
+    };
+    const hideTooltip = () => { tooltip.hidden = true; };
+
+    // A finger has no hover: a tap picks the point and shows it under the map,
+    // with a link, instead of leaving the page.
+    const pick = (el) => {
+        const d = pointDetails(el);
+        setActive(el);
+        picked.hidden = false;
+        picked.innerHTML = `
+            <div class="imap-picked-head">
+                <span class="mip-tooltip-title">${qEsc(d.name)}</span>
+                <a class="btn btn-ghost btn-sm" href="${qSafeHref(d.url)}">Open instance</a>
+            </div>
+            ${detailRowsHtml(d.rows)}`;
+    };
+
+    root.querySelectorAll(".mip-point").forEach((el) => {
+        el.addEventListener("mouseenter", () => { setActive(el); showTooltip(el); });
+        el.addEventListener("mouseleave", () => { setActive(null); hideTooltip(); });
+        el.addEventListener("focus", () => { setActive(el); showTooltip(el); });
+        el.addEventListener("blur", hideTooltip);
         el.addEventListener("click", () => {
-            const href = el.dataset.url;
-            if (href) window.location.href = href;
+            if (lastPointer === "touch" || lastPointer === "pen") {
+                hideTooltip();
+                pick(el);
+            } else if (el.dataset.url) {
+                window.location.href = el.dataset.url;
+            }
         });
         el.addEventListener("keydown", (ev) => {
-            if (ev.key === "Enter" || ev.key === " ") {
+            if ((ev.key === "Enter" || ev.key === " ") && el.dataset.url) {
                 ev.preventDefault();
-                const href = el.dataset.url;
-                if (href) window.location.href = href;
+                window.location.href = el.dataset.url;
             }
         });
     });
-
-    if (pointsEls[0]) activatePoint(pointsEls[0]);
-    updateMipPointVisibility();
 }
 
-async function initInstancesPage() {
-    qInitCommon();
-    try {
-        // One aggregated, trimmed request (data/instances.json) backs the whole
-        // page — instance rows, the per-problem column metadata, and the MIP
-        // scatter points — instead of fetching 1 + 2×N per-problem files.
-        const agg = await qLoadInstancesList();
-        const problems = agg.problems || [];
+// Apply the current selection to the drawn points: the formulation switch hides
+// the other kind of model, the filters fade everything outside the selection
+// (kept as grey context) and bring the selected points to the front.
+function updateMap() {
+    const root = document.getElementById("mip-chart");
+    const layer = root?.querySelector("#imap-points");
+    if (!layer) return;
+    const points = root._points || [];
+    const front = [];
+    layer.querySelectorAll(".mip-pt").forEach((g) => {
+        const point = points[Number(g.dataset.idx)];
+        const hidden = state.form !== "all" && g.dataset.form !== state.form;
+        const dim = !hidden && !pointInSelection(point);
+        g.classList.toggle("hidden", hidden);
+        g.classList.toggle("dim", dim);
+        g.querySelector(".mip-point").tabIndex = hidden || dim ? -1 : 0;
+        if (!hidden && !dim) front.push(g);
+    });
+    if (front.length !== layer.childElementCount) layer.append(...front);
+}
 
-        problemNames = new Map();
-        problems.forEach((p) => problemNames.set(String(p.id).padStart(2, "0"), p.name));
-        // Idempotent against the server-pre-rendered options (avoids listing every
-        // problem twice once this script runs).
-        qPopulateProblemFilter(document.getElementById("i-prob"), problems);
+// ---------------------------------------------------------------------------
+// Table
+// ---------------------------------------------------------------------------
 
-        allInstances = problems.flatMap((p) => {
-            const cols = Array.isArray(p.columns) ? p.columns : [];
-            return (p.instances || []).map((inst) => ({
-                ...inst,
-                problem_id: p.id,
-                problem_name: p.name,
-                metrics_text: cols
-                    .filter((c) => inst.metrics && inst.metrics[c.key] != null && inst.metrics[c.key] !== "")
-                    .map((c) => `${qEsc(c.label)} ${c.numeric ? qFmtNum(inst.metrics[c.key]) : qEsc(inst.metrics[c.key])}`)
-                    .join(" · "),
-                metrics_plain: cols
-                    .filter((c) => inst.metrics && inst.metrics[c.key] != null && inst.metrics[c.key] !== "")
-                    .map((c) => `${c.label} ${inst.metrics[c.key]}`)
-                    .join(" · "),
-            }));
-        });
+const STATUS_ORDER = { optimal: 0, solved: 0, best_known: 1, open: 2 };
+const QUANTUM_ORDER = { matched: 0, feasible: 1 };
+const numOrNull = (v) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
-        // Scatter points are pre-baked per problem at build time (see metrics.py)
-        // and carried in the same aggregate.
-        renderMipChart(problems.flatMap((p) => p.points || []));
-        qEnhanceFigures(document); // expand affordance on the MIP instance map
+// The default order: problem class, then model size, then name.
+function compareDefault(a, b) {
+    if (a.problem_id !== b.problem_id) return a.problem_id < b.problem_id ? -1 : 1;
+    const av = numOrNull(a.vars);
+    const bv = numOrNull(b.vars);
+    if (av !== bv) {
+        if (av == null) return 1;
+        if (bv == null) return -1;
+        return av - bv;
+    }
+    return a.name.localeCompare(b.name, undefined, { numeric: true });
+}
 
-        renderInstances();
-    } catch (error) {
-        qShowError(document.getElementById("instances-table"), error.message);
-        qShowError(document.getElementById("mip-chart"), error.message);
+function sortValue(row, key) {
+    switch (key) {
+        case "name": return row.name;
+        case "problem": return row.problem_id;
+        case "vars": return numOrNull(row.vars);
+        case "best": return numOrNull(row.best_value ?? row.bkv);
+        case "status": return STATUS_ORDER[row.status] ?? 9;
+        case "quantum": return QUANTUM_ORDER[row.quantum] ?? null;
+        default: return null;
     }
 }
 
+// The whole filtered list is sorted, not just the rows on screen; a missing
+// value goes to the end whichever way the column is sorted.
 function getFilteredInstances() {
-    const q = (document.getElementById("i-search")?.value || "").toLowerCase();
-    const pid = document.getElementById("i-prob")?.value || "";
-    const st = document.getElementById("i-status")?.value || "";
-
-    let rows = allInstances.filter(
-        (r) =>
-            (!q || r.name.toLowerCase().includes(q) || r.problem_name.toLowerCase().includes(q) || r.status.toLowerCase().includes(q)) &&
-            (!pid || r.problem_id === pid) &&
-            (!st || r.status === st),
-    );
-
-    rows.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-
+    const rows = allInstances.filter(matchesFilters);
+    const key = state.sortKey;
+    const sign = state.sortDir === "desc" ? -1 : 1;
+    rows.sort((a, b) => {
+        if (key) {
+            const av = sortValue(a, key);
+            const bv = sortValue(b, key);
+            if (av == null || bv == null) {
+                if (av != null) return -1;
+                if (bv != null) return 1;
+            } else if (av !== bv) {
+                const cmp = typeof av === "number" ? av - bv : String(av).localeCompare(String(bv), undefined, { numeric: true });
+                if (cmp) return sign * cmp;
+            }
+        }
+        return compareDefault(a, b);
+    });
     return rows;
 }
 
 function downloadInstancesCsv() {
-    let rows = getFilteredInstances();
-    // Honor the user's clicked-column sort so the CSV matches the visible table.
-    const table = document.querySelector("#instances-table table");
-    if (table) rows = qOrderRowsByTable(table, rows, rows.map((r) => `${r.problem_id}::${r.name}`));
-    const headers = ["Problem ID", "Problem", "Instance", "Parameters", "Best objective", "Optimal", "Source", "Source URL", "Status", "Raw URL"];
-    const data = rows.map((r) => [
-        String(r.problem_id).padStart(2, "0"),
+    const headers = ["Problem ID", "Problem", "Instance", "Size", "Parameters", "Best objective", "Optimal", "Status", "Quantum", "Source", "Source URL", "Raw URL"];
+    const data = getFilteredInstances().map((r) => [
+        pad(r.problem_id),
         r.problem_name,
         r.name,
+        r.vars ?? "",
         r.metrics_plain || "",
         r.best_value ?? r.bkv ?? "",
         r.best_is_optimal ? "yes" : "",
+        r.status,
+        r.quantum || "",
         r.best_source_label || r.best_source_type || "",
         r.best_source_url || "",
-        r.status,
         r.raw_url || "",
     ]);
     qDownloadCsv("qoblib_instances.csv", headers, data);
 }
 
-// How many rows to render at once. The full instance family (1351) is far more
-// DOM than a viewport needs; cap it and reveal the rest on demand so initial
-// parse/layout stays cheap. Filtering/search/CSV still work over the full set.
+// How many rows to render at once. The full list is far more DOM than a
+// viewport needs; the rest is revealed on demand. Filtering, sorting and the
+// CSV always work over the full set.
 const INST_PAGE = 100;
 let instShown = INST_PAGE;
+
+function quantumCell(reach) {
+    if (reach === "matched") {
+        return '<span class="q-reach" title="A quantum submission reached the best-known value"><span class="cat-dot q-dot"></span>matched</span>';
+    }
+    if (reach === "feasible") {
+        return '<span class="q-reach q-reach-part" title="A quantum submission found a feasible solution, worse than the best-known value"><span class="cat-dot q-dot q-ring"></span>feasible</span>';
+    }
+    return "-";
+}
+
+function bestCell(r) {
+    const v = qFmtNum(r.best_value ?? r.bkv);
+    // A portfolio data set has one objective per λ, so no single best value.
+    if (v === "-" && r.lambda_count) return `<span class="muted">${qFmtNum(r.lambda_count)} λ</span>`;
+    return r.best_is_optimal && v !== "-" ? `<strong>${v}</strong>` : v;
+}
 
 function instanceRowHtml(r) {
     return `
                 <tr data-export-key="${qEsc(String(r.problem_id) + "::" + r.name)}">
                     <td><a class="rlink mono" href="${qInstanceUrl(r.problem_id, r.name)}">${qEsc(r.name)}</a></td>
-                    <td><a class="badge b-type" href="${qProblemUrl(r.problem_id)}">${String(r.problem_id).padStart(2, "0")} ${qEsc(r.problem_name)}</a></td>
-                    <td class="notes-cell" title="${r.metrics_text || ""}">${r.metrics_text || "-"}</td>
-                    <td class="num">${(() => { const v = qFmtNum(r.best_value ?? r.bkv); if (v === "-" && r.lambda_count) return `<span class="muted">${qFmtNum(r.lambda_count)} λ</span>`; return r.best_is_optimal && v !== "-" ? `<strong>${v}</strong>` : v; })()}</td>                    <td>${r.best_source_url ? `<a class="dl" href="${qEsc(r.best_source_url)}" target="_blank" rel="noopener">${qEsc(r.best_source_label || r.best_source_type || "source")}</a>` : "-"}</td>
+                    <td><a class="badge b-type" href="${qProblemUrl(r.problem_id)}">${pad(r.problem_id)}<span class="pb-name"> ${qEsc(r.problem_name)}</span></a></td>
+                    <td class="num"${r.metrics_plain ? ` title="${qEsc(r.metrics_plain)}"` : ""}>${r.vars != null ? qFmtNum(r.vars) : "-"}</td>
+                    <td class="num">${bestCell(r)}</td>
                     <td>${qStatusPill(r.status)}</td>
-                    <td>${r.raw_url ? `<a class="dl" href="${qSafeHref(r.raw_url)}" target="_blank" rel="noopener">↓ raw</a>` : "-"}</td>
+                    <td>${quantumCell(r.quantum)}</td>
+                    <td>${r.raw_url ? `<a class="dl" href="${qSafeHref(r.raw_url)}" target="_blank" rel="noopener">${/\/tree\//.test(r.raw_url) ? "folder" : "raw"}</a>` : "-"}</td>
                 </tr>`;
 }
 
@@ -472,7 +434,12 @@ function renderInstances(resetPage = true) {
     if (resetPage) instShown = INST_PAGE;
 
     const countEl = document.getElementById("i-count");
-    if (countEl) countEl.textContent = `${rows.length.toLocaleString()} instance${rows.length !== 1 ? "s" : ""}`;
+    if (countEl) {
+        const total = allInstances.length;
+        countEl.textContent = rows.length === total
+            ? `${total.toLocaleString()} instances`
+            : `${rows.length.toLocaleString()} of ${total.toLocaleString()} instances`;
+    }
 
     const tbody = document.getElementById("i-tbody");
     if (!tbody) return;
@@ -481,11 +448,6 @@ function renderInstances(resetPage = true) {
         page.map(instanceRowHtml).join("") ||
         '<tr><td colspan="7" class="text-center padded">No instances match the current filters.</td></tr>';
 
-    // Re-apply the user's column sort to the freshly rendered rows so filtering or
-    // searching doesn't silently snap the table back to the default name order.
-    document.querySelector("#instances-table table")?.reapplySort?.();
-
-    // "Show more" control below the table, revealing the next page on click.
     const moreWrap = document.getElementById("i-more");
     if (moreWrap) {
         const remaining = rows.length - page.length;
@@ -499,12 +461,161 @@ function renderInstances(resetPage = true) {
     }
 }
 
+// Column headers sort the whole list (see getFilteredInstances). The shared
+// table sorter only reorders the rows on screen, so this table opts out of it
+// (data-no-sort on every header) and keeps the same look and keys.
+function wireSortHeaders() {
+    const headers = Array.from(document.querySelectorAll("#instances-table thead th[data-key]"));
+    const paint = () => headers.forEach((th) => {
+        const active = th.dataset.key === state.sortKey;
+        th.textContent = active ? `${th.dataset.label} ${state.sortDir === "asc" ? "▲" : "▼"}` : th.dataset.label;
+        th.setAttribute("aria-sort", active ? (state.sortDir === "asc" ? "ascending" : "descending") : "none");
+    });
+    headers.forEach((th) => {
+        th.dataset.label = th.textContent.trim();
+        th.tabIndex = 0;
+        th.style.cursor = "pointer";
+        if (!th.title) th.title = "Click or press Enter to sort";
+        const sort = () => {
+            state.sortDir = state.sortKey === th.dataset.key && state.sortDir === "asc" ? "desc" : "asc";
+            state.sortKey = th.dataset.key;
+            paint();
+            renderInstances();
+        };
+        th.addEventListener("click", sort);
+        th.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter" || ev.key === " ") {
+                ev.preventDefault();
+                sort();
+            }
+        });
+    });
+    paint();
+}
+
+// ---------------------------------------------------------------------------
+// Filters
+// ---------------------------------------------------------------------------
+
+const FILTER_PARAMS = [["q", "i-search"], ["pid", "i-prob", "problem"], ["status", "i-status"], ["quantum", "i-quantum"]];
+
+function readFilters() {
+    state.q = (document.getElementById("i-search")?.value || "").trim().toLowerCase();
+    state.pid = document.getElementById("i-prob")?.value || "";
+    state.status = document.getElementById("i-status")?.value || "";
+    state.quantum = document.getElementById("i-quantum")?.value || "";
+}
+
+// Keep the selection in the address so a filtered view can be linked to.
+function writeUrl() {
+    const params = new URLSearchParams();
+    FILTER_PARAMS.forEach(([key, , name]) => {
+        if (state[key]) params.set(name || key, state[key]);
+    });
+    const query = params.toString();
+    history.replaceState(null, "", `${location.pathname}${query ? `?${query}` : ""}${location.hash}`);
+}
+
+function applyUrl() {
+    const params = new URLSearchParams(location.search);
+    FILTER_PARAMS.forEach(([key, id, name]) => {
+        const el = document.getElementById(id);
+        const value = params.get(name || key);
+        if (!el || value == null) return;
+        el.value = key === "pid" ? pad(value) : value;
+    });
+}
+
+function applyFilters() {
+    readFilters();
+    writeUrl();
+    renderLegend();
+    updateMap();
+    renderInstances();
+}
+
+function wireControls() {
+    document.getElementById("i-search")?.addEventListener("input", applyFilters);
+    ["i-prob", "i-status", "i-quantum"].forEach((id) => document.getElementById(id)?.addEventListener("change", applyFilters));
+    document.getElementById("i-download")?.addEventListener("click", downloadInstancesCsv);
+
+    // A legend chip is the problem filter by another name.
+    document.getElementById("mip-chart-legend")?.addEventListener("click", (ev) => {
+        const chip = ev.target.closest(".imap-chip");
+        const select = document.getElementById("i-prob");
+        if (!chip || !select) return;
+        select.value = select.value === chip.dataset.pid ? "" : chip.dataset.pid;
+        applyFilters();
+    });
+
+    document.getElementById("imap-form")?.addEventListener("click", (ev) => {
+        const btn = ev.target.closest(".seg-btn[data-form]");
+        if (!btn) return;
+        state.form = btn.dataset.form;
+        btn.parentElement.querySelectorAll(".seg-btn").forEach((b) => {
+            b.classList.toggle("on", b === btn);
+            b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+        });
+        updateMap();
+    });
+
+    // On a phone the map starts folded away behind this button.
+    const card = document.getElementById("mip-chart-card");
+    const toggle = document.getElementById("imap-toggle");
+    toggle?.addEventListener("click", () => {
+        const open = card.classList.toggle("is-open");
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        toggle.textContent = open ? "Hide instance map" : "Show instance map";
+    });
+
+    // Crossing the phone breakpoint redraws the map for the new width.
+    NARROW.addEventListener("change", () => {
+        document.getElementById("imap-picked").hidden = true;
+        renderMap();
+    });
+}
+
+async function initInstancesPage() {
+    qInitCommon();
+    try {
+        // One aggregated, trimmed request (data/instances.json) backs the whole
+        // page: instance rows, per-problem column metadata and the map points.
+        const agg = await qLoadInstancesList();
+        problems = agg.problems || [];
+
+        // Idempotent against the server-pre-rendered options.
+        qPopulateProblemFilter(document.getElementById("i-prob"), problems);
+
+        allInstances = problems.flatMap((p) => {
+            const cols = Array.isArray(p.columns) ? p.columns : [];
+            return (p.instances || []).map((inst) => ({
+                ...inst,
+                problem_id: p.id,
+                problem_name: p.name,
+                metrics_plain: cols
+                    .filter((c) => inst.metrics && inst.metrics[c.key] != null && inst.metrics[c.key] !== "")
+                    .map((c) => `${c.label} ${inst.metrics[c.key]}`)
+                    .join(", "),
+            }));
+        });
+        allInstances.forEach((row) => instanceByKey.set(`${pad(row.problem_id)}::${row.name}`, row));
+        // Map points are pre-baked per problem at build time (see metrics.py).
+        allPoints = problems.flatMap((p) => p.points || []);
+
+        applyUrl();
+        readFilters();
+        wireSortHeaders();
+        wireControls();
+        renderLegend();
+        renderMap();
+        renderInstances();
+    } catch (error) {
+        qShowError(document.getElementById("instances-table"), error.message);
+        qShowError(document.getElementById("mip-chart"), error.message);
+    }
+}
+
 window.renderInstances = renderInstances;
 window.downloadInstancesCsv = downloadInstancesCsv;
-
-document.getElementById("i-search")?.addEventListener("input", renderInstances);
-document.getElementById("i-prob")?.addEventListener("change", renderInstances);
-document.getElementById("i-status")?.addEventListener("change", renderInstances);
-document.getElementById("i-download")?.addEventListener("click", downloadInstancesCsv);
 
 initInstancesPage();

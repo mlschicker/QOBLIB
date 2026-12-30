@@ -29,6 +29,11 @@ Attribution ("awarded to the first submission where it is found"):
     its value later. If the previous records table credits a submission that still
     holds the value, the optimal reference file was copied from submissions by an
     earlier run, and that submission keeps the credit.
+  * Pure-feasibility problems (Market Split) have no objective to compare: an instance
+    is credited to the earliest submission that reports a feasible run and provides
+    its solution file. A feasible solution is its own proof, so that submission is
+    also the one that proved the instance; ``reference`` holds both credits only when
+    no submission provides a solution.
 
 When a submission strictly improves the value the reference file currently holds, its
 solution file is copied into ``NN-problem/solutions/`` (as ``<instance>.bst.<ext>`` or,
@@ -91,8 +96,8 @@ BKV_END = "<!-- BKV:END -->"
 #
 #   SUPPORTED    : problems we process at all.
 #   FEASIBILITY  : pure-feasibility problems (no meaningful objective) — every feasible
-#                  solution meets the target, so the curated reference is kept and no
-#                  file is ever copied; the table reports "feasible".
+#                  solution meets the target, so the table reports "feasible" and the
+#                  credit goes to the first submission that provides a solution.
 SUPPORTED = {"01", "02", "03", "04", "05", "06", "07", "08", "09", "10"}
 FEASIBILITY = {"01"}
 
@@ -124,6 +129,13 @@ def _is_feasible(sub: dict) -> bool:
     return True if n is None else n > 0
 
 
+def _found_solution(sub: dict) -> bool:
+    """For a feasibility problem the feasible-run count *is* the result, so it
+    must be stated: a row without one makes no claim to have solved the instance."""
+    n = _num(sub.get("n_feasible"))
+    return n is not None and n > 0
+
+
 def _asserts_optimum(sub: dict, value: float) -> bool:
     """Submission claims a *proven* optimum: Optimality Bound meets the objective."""
     bound = _num(sub.get("optimality_bound"))
@@ -142,20 +154,10 @@ def _row_order(sub: dict) -> tuple[str, str]:
     return ((sub.get("date") or "").strip() or FAR_FUTURE, sub.get("_source_dir", ""))
 
 
-def _attribution(current: dict, at_best: list[dict], rows: list[dict], minimize: bool,
-                 ref_optimal: bool, from_submission: bool, prev: dict) -> dict:
-    """The attribution columns of one record (see site_builder.records).
-
-    ``at_best``: the eligible submissions at the best value, oldest first.
-    ``rows``: every summary row of the instance, eligible or not; a bound needs no
-    solution file. ``ref_optimal``: the reference is curated optimal at the best
-    value. ``from_submission``: that reference file came from a submission.
-    """
-    best = current["value"]
+def _faster(current: dict, at_best: list[dict]) -> list[str]:
+    """Later submissions at the value whose reported Time to Solution is below
+    every time reported before them, oldest first."""
     first = None if current["is_reference"] else current["source"]
-
-    # Faster: a later submission at the value whose reported Time to Solution is
-    # below every time reported before it.
     faster: list[str] = []
     fastest: float | None = None
     for cand in at_best:
@@ -166,6 +168,35 @@ def _attribution(current: dict, at_best: list[dict], rows: list[dict], minimize:
         if t is not None and (fastest is None or t < fastest):
             faster.append(cand["source"])
             fastest = t
+    return faster
+
+
+def _feasibility_attribution(current: dict, solvers: list[dict]) -> dict:
+    """The attribution columns of a feasibility record. There are no bounds: a
+    feasible solution settles the instance, so whoever holds the credit for
+    finding it holds the proof too (``solution``; empty for ``reference``)."""
+    solved = current["status"] in ("optimal", "solved")
+    return {
+        "faster": _faster(current, solvers),
+        "proved_by": current["source"] if solved else "",
+        "proof": "solution" if solved and not current["is_reference"] else "",
+        "bound": None,
+        "bound_source": "",
+        "bound_conflicts": [],
+    }
+
+
+def _attribution(current: dict, at_best: list[dict], rows: list[dict], minimize: bool,
+                 ref_optimal: bool, from_submission: bool, prev: dict) -> dict:
+    """The attribution columns of one record (see site_builder.records).
+
+    ``at_best``: the eligible submissions at the best value, oldest first.
+    ``rows``: every summary row of the instance, eligible or not; a bound needs no
+    solution file. ``ref_optimal``: the reference is curated optimal at the best
+    value. ``from_submission``: that reference file came from a submission.
+    """
+    best = current["value"]
+    faster = _faster(current, at_best)
 
     # Bounds are claims: they cannot be checked. A bound beyond the best value
     # contradicts a solution that was found, so it is reported and ignored.
@@ -268,8 +299,10 @@ def compute_records(
     submission. Because reference solutions themselves originate from submissions, the
     value is credited to the **earliest submission (by Date) that reached it**; the
     curated ``reference`` is credited only when no submission reached that value (e.g.
-    a literature result). When ``feasibility`` is set, objectives are ignored: the
-    reference is kept and reported as "feasible".
+    a literature result). When ``feasibility`` is set, objectives are ignored and the
+    value is reported as "feasible": the earliest submission with a feasible run and a
+    solution file is credited with finding and thereby proving it, and ``reference``
+    only when there is none.
 
     ``previous`` is the last records table (:func:`site_builder.records.load_records`).
     It decides whether an optimal reference that is also best came from a submission
@@ -283,7 +316,7 @@ def compute_records(
     # non-standard (e.g. "LABS (N = 10)") fall back to the instance encoded in its
     # <instance>_summary.csv filename, instead of creating a bogus instance.
     known = set(ref_map.keys())
-    subs = {} if feasibility else read_csv_submissions_folder(
+    subs = read_csv_submissions_folder(
         problem_dir / "submissions", known_instances=known or None,
         problem_id=problem_id)
 
@@ -297,16 +330,21 @@ def compute_records(
         ref = ref_map.get(inst)
         # Feasibility problems have no comparable objective; force the value to None so
         # the reader's best-effort number (e.g. a 0/1 string read as an integer) is
-        # ignored and the reference is simply kept as "feasible".
+        # ignored and the record simply reads "feasible".
         ref_val = None if feasibility else (_num(ref.get("value")) if ref else None)
         ref_status = (ref.get("status") if ref else None) or "best_known"
 
         # Eligible submissions: feasible, numeric value, with a locatable solution file
         # (a CSV-only claim cannot be awarded a best-known value). Replayed oldest-first.
+        # A feasibility problem needs no value, but a stated feasible run instead.
         sub_cands = []
         for sub in subs.get(inst, []):
             val = _num(sub.get("value"))
-            if val is None or not _is_feasible(sub):
+            if feasibility:
+                if not _found_solution(sub):
+                    continue
+                val = None
+            elif val is None or not _is_feasible(sub):
                 continue
             src_dir = sub.get("_source_dir", "")
             sol_path = _find_submission_solution(problem_dir, src_dir, inst)
@@ -314,7 +352,7 @@ def compute_records(
                 continue
             sub_cands.append({
                 "value": val,
-                "status": "optimal" if _asserts_optimum(sub, val) else "best_known",
+                "status": "optimal" if feasibility or _asserts_optimum(sub, val) else "best_known",
                 "source": src_dir or "?",
                 "date": (sub.get("date") or "").strip(),
                 "is_reference": False,
@@ -326,14 +364,24 @@ def compute_records(
         sub_cands.sort(key=lambda c: c["_sort"])
 
         # Best value over the reference and all submissions.
-        values = ([ref_val] if ref_val is not None else []) + [c["value"] for c in sub_cands]
+        values = [] if feasibility else (
+            ([ref_val] if ref_val is not None else []) + [c["value"] for c in sub_cands])
 
         current: dict | None = None
         at_best: list[dict] = []
         ref_optimal = from_submission = False
-        if feasibility or not values:
-            # Feasibility (or no readable numeric value): keep the reference as the
-            # baseline; if there is no reference, credit the earliest feasible submission.
+        if feasibility:
+            # The reference solutions come from submissions: the earliest one that
+            # provides a solution found it. The reference keeps the credit only when
+            # no submission does.
+            if sub_cands:
+                current = dict(sub_cands[0])
+            elif ref is not None:
+                current = {"value": None, "status": ref_status, "source": "reference",
+                           "date": "", "is_reference": True, "sub_dir": None, "sol_path": None}
+        elif not values:
+            # No readable numeric value: keep the reference as the baseline; if there
+            # is no reference, credit the earliest feasible submission.
             if ref is not None:
                 current = {"value": None, "status": ref_status, "source": "reference",
                            "date": "", "is_reference": True, "sub_dir": None, "sol_path": None}
@@ -379,7 +427,9 @@ def compute_records(
         if not feasibility and current.get("value") is None:
             continue
 
-        if not feasibility:
+        if feasibility:
+            current = {**current, **_feasibility_attribution(current, sub_cands)}
+        else:
             current = {**current, **_attribution(
                 current, at_best, subs.get(inst, []), minimize,
                 ref_optimal, from_submission, previous.get(inst) or {})}
@@ -387,7 +437,8 @@ def compute_records(
         # The on-disk solution file is (re)written only when a submission wins and it is
         # a strict numeric improvement over what solutions/ already holds: the value of
         # the previous record, or (for an instance not recorded yet) of the reference
-        # file. Ties leave the existing file untouched.
+        # file. Ties leave the existing file untouched. A feasibility instance gets a
+        # file once, when its first solution arrives and solutions/ holds none.
         prev = previous.get(inst)
         held = prev["value"] if prev is not None and prev.get("value") is not None else ref_val
         current["changed"] = not current["is_reference"] and (
@@ -424,8 +475,8 @@ def apply_file_copies(
 ) -> None:
     """Copy a submission's winning solution file into solutions/ where it improves.
 
-    Feasibility problems never reach here with a submission record (they keep the
-    reference), so no extra guard is needed.
+    For a feasibility problem that is the first solution of an instance solutions/
+    holds no file for yet; its record carries no value.
     """
     solutions_dir = problem_dir / "solutions"
 
@@ -449,8 +500,9 @@ def apply_file_copies(
 
         pv = rec.get("prev_value")
         pvs = "none" if pv is None else _fmt_value(pv)
+        new = "feasible" if rec["value"] is None else _fmt_value(rec["value"])
         changes.append(
-            f"  * {problem_dir.name}/{inst}: {pvs} -> {_fmt_value(rec['value'])} "
+            f"  * {problem_dir.name}/{inst}: {pvs} -> {new} "
             f"(source: {rec['sub_dir']}); {target.relative_to(solutions_dir)}"
         )
         if do_write:
@@ -489,8 +541,9 @@ def render_section(records: dict[str, dict], feasibility: bool = False) -> str:
     if feasibility:
         lines += [
             ">",
-            "> ℹ️ This is a pure-feasibility problem: any feasible solution meets the",
-            "> target, so the curated **reference** solutions are listed as `feasible`.",
+            "> This is a pure-feasibility problem: any feasible solution meets the target,",
+            "> so the value reads `feasible`. A solution is its own proof, so the first",
+            "> submission that provides one is credited with both finding and proving it.",
         ]
     lines += [
         "",

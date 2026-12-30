@@ -9,24 +9,35 @@
 
 :root {
     color-scheme: light;
-    /* Palette aligned with the QOBLIB reference site (teal / warm accents). */
-    --bg: #f7f7f4;
+    /* White page and ink, with the QOBLIB teal as the one interface accent.
+       Every other hue on the site is data: classical green, quantum violet,
+       status. Tables and fact sheets are ruled like a typeset paper: a heavy
+       ink rule above and below, a light one under the header, and only a
+       faint --line between rows. Plots and figures sit on the page colour in
+       a hairline frame, so a screenshot of one is a clean white figure.
+       Three kinds of container, and nothing else:
+       - data (tables, fact sheets, ruled lists): heavy ink rule above and
+         below, no side borders, no fill;
+       - objects (a problem, a person, a plot, a form panel): a card on the
+         page colour in a 1px --border frame with --rl corners;
+       - notes and controls (hints, chips, inputs, code): a soft fill with
+         --r corners and no frame (--panel for a note, --fill for a control). */
+    --bg: #ffffff;
     --surface: #ffffff;
-    --surface2: #eef3f1;
-    --row-alt: #f1f5f4;
-    --border: #d8dedc;
-    --border-mid: #c2ccca;
-    --text: #1f2528;
-    --muted: #5d6a70;
-    --faint: #646b70;
+    --surface2: #f1f4f4;
+    --border: #dadfdf;
+    --border-mid: #b7c0c1;
+    --text: #182024;
+    --muted: #55636a;
+    --faint: #68747a;
     --accent: #1d6f78;
-    --accent-d: #144d55;
-    --accent-l: #e1efed;
+    --accent-d: #124a51;
+    --accent-l: #e2efee;
     --warm: #b25c2e;
     --warm-d: #8a4422;
     --warm-l: #f7e9e0;
     --teal: #1d6f78;
-    --teal-l: #e1efed;
+    --teal-l: #e2efee;
     --amber: #6d4a08;
     --amber-l: #fff6de;
     --red: #a83020;
@@ -67,15 +78,21 @@
     --pill-best-fg: #6d4a08;
     --pill-sub-bg: #e9f5fa;
     --pill-sub-fg: #24586f;
-    --pill-open-bg: #f4f4f1;
-    --pill-open-fg: #5d6a70;
+    --pill-open-bg: #f1f4f4;
+    --pill-open-fg: #55636a;
     /* Kept as the primary "ink" / heading color (no longer navy). */
-    --navy: #1f2528;
-    --shadow: 0 16px 38px rgba(31, 37, 40, 0.08);
-    --mono: "IBM Plex Mono", monospace;
-    --sans: "Syne", sans-serif;
-    --serif: "Source Serif 4", serif;
-    --r: 8px;
+    --navy: #0c1215;
+    --shadow: 0 12px 32px rgba(12, 18, 21, 0.1);
+    /* Type. --serif is STIX Two Text, the face scientific journals set
+       mathematics in: Times-like and sturdy, so headings and prose read as a
+       paper and sit comfortably beside the KaTeX formulas. --sans (Fira Sans)
+       carries the interface and tables; --mono is for identifiers and code
+       only (instance names, file names, CSV), never for labels. */
+    --mono: "Fira Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --sans: "Fira Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --serif: "STIX Two Text", "STIX Two", "STIXGeneral", "Times New Roman", Times, serif;
+    --display: var(--serif);
+    --r: 6px;
     --rl: 10px;
     /* Shared content column width. A flat 84% keeps a tasteful ~8% gutter on
        each side across laptop/desktop widths, capped at 1600px (the cap kicks in
@@ -84,6 +101,9 @@
        disproportionately wide next to the narrow content. max-width can never
        exceed the parent, so this never overflows; phones override it to 100%. */
     --content-w: min(1600px, 84%);
+    --panel: #f5f7f7;
+    --fill: #eceff0;
+    --line: #e9eded;
 }
 
 body {
@@ -91,7 +111,33 @@ body {
     background: var(--bg);
     color: var(--text);
     min-height: 100vh;
-    line-height: 1.6;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    text-rendering: optimizeLegibility;
+}
+
+/* Headings are set in the display serif: h1 at regular weight (a paper's title),
+   everything below it bold (its section headings). */
+h1,
+h2,
+h3,
+h4 {
+    font-family: var(--display);
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--navy);
+}
+
+h1 {
+    font-weight: 400;
+    letter-spacing: -0.01em;
+}
+
+/* Identifiers and code: instance names, file names, CSV fields. */
+code,
+.mono {
+    font-family: var(--mono);
+    font-size: 0.9em;
 }
 
 a {
@@ -119,7 +165,7 @@ button:focus-visible {
 }
 
 nav {
-    background: rgba(247, 247, 244, 0.96);
+    background: rgba(255, 255, 255, 0.94);
     backdrop-filter: blur(10px);
     color: var(--text);
     position: sticky;
@@ -135,65 +181,86 @@ nav {
     display: flex;
     align-items: center;
     gap: 1.5rem;
-    height: 54px;
+    height: 58px;
 }
 
 .logo {
-    font-size: 1.05rem;
+    font-family: var(--display);
+    font-size: 1.3rem;
     font-weight: 700;
     letter-spacing: 0.05em;
-    display: flex;
-    align-items: center;
-    gap: 0.2rem;
+    color: var(--navy);
     flex-shrink: 0;
-}
-
-.logo em {
-    font-style: normal;
-    color: var(--accent);
 }
 
 .nav-links {
     display: flex;
-    gap: 0.15rem;
+    gap: 0.1rem;
     flex: 1;
 }
 
 .nl {
     color: var(--muted);
-    padding: 0.35rem 0.7rem;
+    padding: 0.35rem 0.65rem;
     border-radius: var(--r);
-    font-size: 0.85rem;
-    font-weight: 500;
-    transition: all 0.15s;
+    font-size: 0.9rem;
+    transition: color 0.12s;
 }
 
 .nl:hover,
 .nl.on {
-    color: var(--accent-d);
-    background: var(--surface2);
+    color: var(--navy);
+}
+
+.nl.on {
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.5em;
 }
 
 .nav-gh {
+    display: inline-flex;
+    align-items: center;
     color: var(--muted);
-    font-size: 0.75rem;
-    font-family: var(--mono);
-    border: 1px solid var(--border);
+    font-size: 0.84rem;
     padding: 0.28rem 0.65rem;
     border-radius: var(--r);
-    transition: all 0.15s;
+    transition: color 0.12s, background 0.12s;
     white-space: nowrap;
 }
 
 .nav-gh:hover {
-    color: var(--accent-d);
-    border-color: var(--accent);
+    color: var(--navy);
+    background: var(--surface2);
+}
+
+/* Links that leave the site carry a small north-east arrow, drawn here rather
+   than typed into the label so it matches the text weight in every font and is
+   not read out by screen readers. */
+.btn[target="_blank"]::after,
+.nav-gh::after,
+.committee-link[target="_blank"]::after {
+    content: "";
+    flex: none;
+    display: inline-block;
+    width: 0.6em;
+    height: 0.6em;
+    margin-left: 0.4em;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3 1h6v6M9 1 1 9' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3 1h6v6M9 1 1 9' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 .page {
     max-width: var(--content-w);
     margin: 0 auto;
-    padding: 2.5rem 1.5rem 5rem;
+    padding: 3rem 1.5rem 6rem;
+}
+
+/* Top-level sections are separated by space, not rules: the bold serif section
+   headings mark where each one starts. */
+.page > section + section {
+    margin-top: 4.5rem;
 }
 
 /* Keyboard skip-to-content link (injected into every page by the build). Hidden
@@ -208,7 +275,7 @@ nav {
     color: #fff;
     border-radius: var(--r);
     font-size: 0.85rem;
-    font-weight: 600;
+    font-weight: 500;
     transition: top 0.15s ease;
 }
 
@@ -234,29 +301,19 @@ nav {
     border: 0;
 }
 
-/* Horizontal rule used to separate top-level page sections, replacing the
-   per-section top/bottom borders that used to live on .hero/.community/.callout. */
+/* Spacer between top-level page sections (an <hr> in the markup, so the break
+   is still announced to assistive tech). It draws no line. */
 .section-divider {
-    height: 1px;
+    height: 0;
     border: 0;
-    background: var(--border);
-    margin: 2.5rem 0;
-}
-
-/* Every page separates top-level sections with .section-divider elements. The
-   shared .stats-bar drops its bottom margin on the home page (where a divider
-   follows it) so the gap above the divider doesn't double up. */
-body[data-nav="home"] .stats-bar {
-    margin-bottom: 0;
+    margin: 1.9rem 0;
 }
 
 .loading {
     text-align: center;
-    padding: 4rem 0;
-    font-family: var(--mono);
-    font-size: 0.82rem;
+    padding: 3rem 0;
+    font-size: 0.86rem;
     color: var(--faint);
-    letter-spacing: 0.06em;
 }
 
 .loading::after {
@@ -278,49 +335,79 @@ body[data-nav="home"] .stats-bar {
 
 .error-box {
     background: var(--red-l);
-    border: 1px solid #f0c0b8;
-    border-radius: var(--rl);
+    border-radius: var(--r);
     padding: 1.25rem 1.5rem;
     color: var(--red);
     font-size: 0.88rem;
 }
 
 .hero {
-    margin-bottom: 0;
-}
-
-.hero-eyebrow {
-    font-family: var(--mono);
-    font-size: 0.72rem;
-    /* --warm (#b25c2e on the light hero bg) is only 4.38:1 — under AA for this
-       small uppercase mono. --warm-d clears it in both themes (light #8a4422 ≈
-       6.5:1; dark #e6a884 is light-on-dark). */
-    color: var(--warm-d);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    margin-bottom: 0.75rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    gap: 2.5rem 4.5rem;
+    align-items: start;
+    padding-top: 1.25rem;
 }
 
 .hero h1 {
-    font-size: 2.5rem;
-    font-weight: 700;
-    line-height: 1.13;
-    color: var(--navy);
-    margin-bottom: 0.9rem;
+    font-size: clamp(2.3rem, 1.3rem + 2.4vw, 3.3rem);
+    line-height: 1.08;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+    margin-bottom: 0.6rem;
 }
 
-.hero h1 em {
-    font-style: normal;
-    color: var(--accent);
+/* The paper's subtitle, set the way a title page sets one. */
+.hero-sub {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: clamp(1.25rem, 1rem + 0.8vw, 1.6rem);
+    line-height: 1.25;
+    color: var(--muted);
+    margin-bottom: 1.6rem;
 }
 
 .hero-desc {
     font-family: var(--serif);
-    font-size: 1.05rem;
+    font-size: 1.2rem;
+    color: var(--text);
+    max-width: 34em;
+    line-height: 1.6;
+    margin-bottom: 1.9rem;
+}
+
+/* Live counts woven into the hero sentence. */
+.hero-fact {
+    white-space: nowrap;
+}
+
+/* How to cite the library: a reference entry under the hero's actions. */
+.hero-cite {
+    max-width: 46em;
+    margin-top: 2rem;
+    font-size: 0.88rem;
+    line-height: 1.55;
     color: var(--muted);
-    max-width: 680px;
-    line-height: 1.8;
-    margin-bottom: 1.5rem;
+}
+
+.hero-cite::before {
+    content: "";
+    display: block;
+    width: 6rem;
+    margin-bottom: 0.85rem;
+    border-top: 1px solid var(--navy);
+}
+
+.hero-cite a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+    overflow-wrap: anywhere;
+}
+
+.hero-cite a:hover {
+    color: var(--accent-d);
 }
 
 .hero-actions {
@@ -332,19 +419,20 @@ body[data-nav="home"] .stats-bar {
 .btn {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    padding: 0.48rem 1rem;
+    padding: 0.55rem 1.05rem;
     border-radius: var(--r);
-    font-size: 0.85rem;
-    font-weight: 600;
-    transition: all 0.15s;
+    border: 1px solid transparent;
+    font-size: 0.9rem;
+    font-weight: 500;
+    line-height: 1.2;
+    transition: background 0.12s, color 0.12s, border-color 0.12s;
     cursor: pointer;
-    border: none;
+    font-family: var(--sans);
 }
 
 .btn-navy {
-    background: var(--accent);
-    color: #fff;
+    background: var(--navy);
+    color: var(--bg);
 }
 
 .btn-navy:hover {
@@ -352,63 +440,49 @@ body[data-nav="home"] .stats-bar {
 }
 
 .btn-ghost {
-    background: transparent;
+    background: var(--fill);
     color: var(--navy);
-    border: 1.5px solid var(--border-mid);
+    border-color: transparent;
 }
 
 .btn-ghost:hover {
-    border-color: var(--navy);
-    background: var(--accent-l);
+    background: var(--border);
 }
 
 .btn-sm {
-    padding: 0.3rem 0.7rem;
-    font-size: 0.78rem;
+    padding: 0.32rem 0.7rem;
+    font-size: 0.8rem;
 }
 
+/* Summary figures above a listing (submissions page): a ruled row of counts,
+   set like the fact sheet on the problem pages. */
 .stats-bar {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 1px;
-    background: var(--border);
-    border: 1px solid var(--border);
-    border-radius: var(--rl);
-    overflow: hidden;
-    margin-bottom: 2.5rem;
-}
-
-.stat {
-    background: var(--surface);
-    padding: 1.1rem 1.4rem;
+    gap: 1.1rem 2rem;
+    padding: 1rem 0 1.1rem;
+    border-top: 2px solid var(--navy);
+    border-bottom: 2px solid var(--navy);
 }
 
 .stat-num {
-    font-family: var(--mono);
-    font-size: 1.5rem;
-    font-weight: 500;
+    font-family: var(--display);
+    font-size: 2rem;
+    line-height: 1.1;
     color: var(--navy);
-    line-height: 1;
 }
 
 .stat-lbl {
-    font-size: 0.75rem;
+    font-size: 0.84rem;
     color: var(--muted);
-    margin-top: 0.3rem;
-    letter-spacing: 0.02em;
-}
-
-.stat-num.loading-val::after {
-    content: "...";
-    font-size: 1rem;
-    color: var(--faint);
+    margin-top: 0.2rem;
 }
 
 .plot-card {
     background: var(--surface);
-    border: 1px solid var(--border);
     border-radius: var(--rl);
     overflow: hidden;
+    border: 1px solid var(--border);
 }
 
 .plot-card img {
@@ -420,12 +494,12 @@ body[data-nav="home"] .stats-bar {
 }
 
 .plot-cap {
-    font-size: 0.74rem;
+    font-size: 0.95rem;
     color: var(--muted);
-    padding: 0.6rem 1rem;
+    padding: 0.2rem 1rem 0.9rem;
     font-family: var(--serif);
     font-style: italic;
-    border-top: 1px solid var(--border);
+    line-height: 1.4;
 }
 
 /* Home-page complexity-landscape figures: prebaked SVG scatter (main plot +
@@ -468,8 +542,7 @@ body[data-nav="home"] .stats-bar {
     align-content: flex-start;
     gap: 0.28rem 0.8rem;
     padding: 0.3rem 0.1rem;
-    font-family: var(--mono);
-    font-size: 0.66rem;
+    font-size: 0.78rem;
     color: var(--muted);
 }
 
@@ -514,15 +587,11 @@ body[data-nav="home"] .stats-bar {
     flex-wrap: wrap;
     gap: 0.2rem 0.5rem;
     margin-top: 0.35rem;
-    font-family: var(--mono);
-    font-size: 0.62rem;
-    letter-spacing: 0.02em;
+    font-size: 0.76rem;
     color: var(--muted);
 }
 
 .ls-inset-title {
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
     font-weight: 600;
     color: var(--text);
 }
@@ -535,9 +604,9 @@ body[data-nav="home"] .stats-bar {
 }
 
 .landscape-inset-svg {
-    background: var(--surface2);
+    background: var(--surface);
+    border-radius: var(--r);
     border: 1px solid var(--border);
-    border-radius: 6px;
 }
 
 /* Caption is the last subgrid row; bleed it to the card edges with a top rule. */
@@ -574,101 +643,81 @@ body[data-nav="home"] .stats-bar {
     .ls-legend,
     .landscape-inset figcaption,
     .ls-inset-key {
-        font-size: 0.74rem;
+        font-size: 0.8rem;
     }
 
     .chart-legend,
     .conv-legend {
-        font-size: 0.76rem;
+        font-size: 0.8rem;
         gap: 0.5rem;
     }
 
-    .mip-legend-hint {
-        font-size: 0.76rem;
-    }
 }
 
 .sh {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    margin-bottom: 1.1rem;
+    margin-bottom: 1.3rem;
+    gap: 1rem;
 }
 
 .sh-title {
-    font-size: 1.05rem;
-    font-weight: 600;
+    font-family: var(--display);
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1.2;
     color: var(--navy);
 }
 
 .sh-link {
-    font-size: 0.8rem;
+    font-size: 0.88rem;
     color: var(--accent);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
 }
 
 .sh-link:hover {
-    text-decoration: underline;
+    color: var(--accent-d);
 }
 
 .pgrid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.9rem;
+    gap: 1.25rem;
 }
 
 .pcard {
+    display: block;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--rl);
-    padding: 1.15rem 1.4rem;
-    transition: all 0.17s;
-    position: relative;
-    overflow: hidden;
-}
-
-.pcard::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 5px;
-    background: var(--border);
-    transition: background 0.17s;
+    padding: 1.3rem 1.5rem 1.25rem;
+    transition: border-color 0.12s;
 }
 
 .pcard:hover {
-    border-color: var(--accent);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-    transform: translateY(-1px);
-}
-
-/* The 0.08 black shadow is invisible on dark surfaces — deepen it so the hover
-   lift still reads in dark mode. */
-:root[data-theme="dark"] .pcard:hover {
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
-}
-
-.pcard:hover::before {
-    background: var(--accent);
+    border-color: var(--navy);
 }
 
 .pcard-num {
-    font-family: var(--mono);
-    font-size: 0.68rem;
+    font-size: 0.82rem;
     color: var(--faint);
-    margin-bottom: 0.25rem;
+    margin-bottom: 0.3rem;
 }
 
 .pcard-name {
-    font-size: 0.97rem;
+    font-family: var(--display);
+    font-size: 1.4rem;
     font-weight: 700;
+    line-height: 1.2;
     color: var(--navy);
-    margin-bottom: 0.18rem;
+    margin-bottom: 0.2rem;
 }
 
 .pcard-sub {
-    font-size: 0.78rem;
+    font-size: 0.86rem;
     color: var(--muted);
     margin-bottom: 0.8rem;
 }
@@ -681,30 +730,27 @@ body[data-nav="home"] .stats-bar {
 }
 
 .pcard-bars {
-    margin: 0.7rem 0 0.65rem;
+    margin: 0.8rem 0 0.75rem;
     display: grid;
     gap: 0.38rem;
 }
 
 .pcard-bar-row {
     display: grid;
-    grid-template-columns: 64px 1fr;
+    grid-template-columns: 4.6rem 1fr;
     align-items: center;
     gap: 0.45rem;
 }
 
 .pcard-bar-label {
-    font-family: var(--mono);
-    font-size: 0.62rem;
+    font-size: 0.78rem;
     color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
 }
 
 .pcard-bar {
-    height: 9px;
+    height: 8px;
     background: var(--border);
-    border-radius: 999px;
+    border-radius: 1px;
     overflow: hidden;
     display: flex;
 }
@@ -717,7 +763,7 @@ body[data-nav="home"] .stats-bar {
 /* Hairline separators between adjacent segments so tier boundaries stay crisp
    even when two neighboring colors are close in lightness. */
 .pcard-bar-fill + .pcard-bar-fill {
-    box-shadow: inset 1px 0 0 var(--surface, #fff);
+    box-shadow: inset 1px 0 0 var(--panel);
 }
 
 .pcard-bar-fill.solved {
@@ -756,39 +802,158 @@ body[data-nav="home"] .stats-bar {
     background: var(--bar-open);
 }
 
-/* Problems index — quick-jump chips and the solved-bar legend. */
-.jump-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-bottom: 1.3rem;
+/* =========================================================================
+   Home page — the decathlon board
+   The ten problem classes as a results table: one row per class, one bar per
+   paradigm showing how much of the class is solved. The rows are the shared
+   problem cards (.pcard, rendered by common.js and overview_pages.py); inside
+   .board they drop their card chrome and line up on the board's own columns
+   through subgrid, under a header and rules set like the site's data tables.
+   ========================================================================= */
+.board {
+    --board-gap: 1.2rem;
+    display: grid;
+    grid-template-columns: 1.7rem minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--board-gap);
 }
 
-.jump-chip {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.45rem;
-    padding: 0.4rem 0.7rem;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    font-size: 0.8rem;
+.board-head,
+.board .pgrid,
+.board .pcard,
+.board .pcard-bars {
+    display: grid;
+    grid-template-columns: subgrid;
+    gap: 0 var(--board-gap);
+}
+
+.board-head,
+.board .pgrid,
+.board .pcard,
+.board .bar-legend,
+.board-cap {
+    grid-column: 1 / -1;
+}
+
+.board-head {
+    padding: 0.55rem 0;
+    font-size: 0.82rem;
+    font-weight: 600;
     color: var(--navy);
-    transition: all 0.15s;
+    border-top: 2px solid var(--navy);
+    border-bottom: 1px solid var(--navy);
 }
 
-.jump-chip:hover {
-    border-color: var(--accent);
-    color: var(--accent-d);
-    transform: translateY(-1px);
+.board .pgrid {
+    border-bottom: 2px solid var(--navy);
 }
 
-.jump-chip .jump-num {
-    font-family: var(--mono);
-    font-size: 0.66rem;
-    color: var(--faint);
+.board-h-name {
+    grid-column: 1 / 3;
 }
 
+/* Loading and error states span the whole board. */
+.board .pgrid > :not(.pcard) {
+    grid-column: 1 / -1;
+}
+
+.board .pcard {
+    align-items: center;
+    padding: 0.6rem 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+}
+
+.board .pcard-num {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: baseline;
+    margin: 0;
+}
+
+.board .pcard-name {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: baseline;
+    margin: 0;
+    font-size: 1.12rem;
+}
+
+.board .pcard-sub {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0.1rem 0 0;
+    font-size: 0.8rem;
+    line-height: 1.3;
+}
+
+.board .pcard:hover .pcard-name {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+}
+
+/* The board shows the standings only; the description and tags are on the
+   Problems page and the class's own page. */
+.board .pcard-why,
+.board .pcard-foot {
+    display: none;
+}
+
+.board .pcard-bars {
+    grid-column: 3 / 5;
+    grid-row: 1 / 3;
+    margin: 0;
+}
+
+.board .pcard-bar-row {
+    display: block;
+}
+
+/* The column headers name the paradigm, so the per-row labels are kept for
+   assistive tech only. */
+.board .pcard-bar-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+}
+
+.board .pcard-bar {
+    height: 10px;
+}
+
+.board .bar-legend {
+    margin: 0.9rem 0 0;
+}
+
+.board-cap {
+    margin-top: 0.7rem;
+    max-width: 44em;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 1rem;
+    line-height: 1.45;
+    color: var(--muted);
+}
+
+@media (max-width: 1040px) {
+    .hero {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 3rem;
+    }
+}
+
+@media (max-width: 560px) {
+    .board {
+        --board-gap: 0.7rem;
+        grid-template-columns: 1.5rem minmax(0, 1.9fr) minmax(0, 0.8fr) minmax(0, 0.8fr);
+    }
+}
+
+/* Problems index — the solved-bar legend. */
 /* Two paradigm rows; the label column plus four tier columns share one grid
    template so the swatches line up vertically between the Classical and Quantum
    rows. */
@@ -796,7 +961,7 @@ body[data-nav="home"] .stats-bar {
     display: grid;
     gap: 0.45rem 0;
     margin-bottom: 1.4rem;
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     color: var(--muted);
 }
 
@@ -815,15 +980,15 @@ body[data-nav="home"] .stats-bar {
 }
 
 .bar-legend .swatch {
-    width: 14px;
-    height: 14px;
-    border-radius: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 1px;
     display: inline-block;
     flex: none;
 }
 
 .bar-legend .legend-label {
-    font-weight: 600;
+    font-weight: 500;
     color: var(--text);
 }
 
@@ -842,9 +1007,9 @@ body[data-nav="home"] .stats-bar {
 
 .badge {
     display: inline-block;
-    font-family: var(--mono);
-    font-size: 0.67rem;
-    padding: 0.18rem 0.48rem;
+    font-size: 0.76rem;
+    line-height: 1.35;
+    padding: 0.14rem 0.45rem;
     border-radius: 3px;
     font-weight: 500;
     white-space: nowrap;
@@ -871,8 +1036,8 @@ a.badge:hover {
 }
 
 .b-form {
-    background: var(--warm-l);
-    color: var(--warm-d);
+    background: var(--fill);
+    color: var(--text);
 }
 
 .b-tag {
@@ -881,25 +1046,36 @@ a.badge:hover {
 }
 
 .ph {
-    margin-bottom: 2rem;
+    margin-bottom: 2.2rem;
 }
 
 .ph h1,
 .ph h2 {
-    font-size: 1.7rem;
-    font-weight: 700;
-    color: var(--navy);
-    margin-bottom: 0.25rem;
+    font-size: clamp(2rem, 1.4rem + 1.6vw, 2.8rem);
+    font-weight: 400;
+    line-height: 1.1;
+    margin-bottom: 0.6rem;
 }
 
 .ph p {
+    font-family: var(--serif);
+    font-size: 1.15rem;
+    line-height: 1.55;
     color: var(--muted);
-    font-size: 0.88rem;
+    max-width: 44em;
 }
 
 .chart-card {
     margin-bottom: 1.2rem;
-    padding: 1rem;
+    padding: 1.1rem 1.2rem;
+}
+
+/* Chart cards reuse .tw for its horizontal scrolling, but they are figures, not
+   tables: a plain frame instead of the table rules. */
+.tw.chart-card {
+    border-radius: var(--rl);
+    background: var(--surface);
+    border: 1px solid var(--border);
 }
 
 .chart-head {
@@ -912,16 +1088,16 @@ a.badge:hover {
 
 .chart-head h2,
 .chart-head h3 {
-    color: var(--navy);
-    font-size: 1rem;
+    font-size: 1.2rem;
     line-height: 1.2;
 }
 
 .chart-head p {
-    margin-top: 0.2rem;
+    margin-top: 0.3rem;
     color: var(--muted);
-    font-size: 0.8rem;
+    font-size: 0.84rem;
     max-width: 66ch;
+    line-height: 1.5;
 }
 
 .chart-legend {
@@ -930,10 +1106,7 @@ a.badge:hover {
     gap: 0.35rem;
     flex-wrap: wrap;
     justify-content: flex-end;
-    font-family: var(--mono);
-    font-size: 0.68rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-size: 0.78rem;
     color: var(--muted);
 }
 
@@ -944,15 +1117,13 @@ a.badge:hover {
     align-items: center;
     gap: 0.28rem;
     padding: 0.12rem 0.32rem;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.8);
+    border: 0;
+    border-radius: var(--r);
+    background: none;
     cursor: pointer;
 }
 
 .chart-legend .legend-item.on {
-    border-color: var(--border-mid);
-    background: rgba(255, 255, 255, 0.95);
     opacity: 1;
 }
 
@@ -979,20 +1150,22 @@ a.badge:hover {
     border: 1px solid var(--accent-d);
 }
 
+/* The instance map sits straight in its card (no frame of its own) and takes
+   its height from the drawing, which instances.js lays out per screen width. */
 .mip-chart-wrap {
     width: 100%;
-    min-height: 440px;
-    border: 1px solid var(--border);
-    border-radius: var(--r);
     position: relative;
-    overflow: hidden;
 }
 
 .mip-chart-wrap svg {
     width: 100%;
-    height: 100%;
-    min-height: 440px;
+    height: auto;
     display: block;
+}
+
+.mip-chart-wrap .imap-narrow .mip-axis-tick,
+.mip-chart-wrap .imap-narrow .mip-axis-label {
+    font-size: 11.5px;
 }
 
 .mip-axis-label {
@@ -1004,23 +1177,23 @@ a.badge:hover {
 .mip-axis-tick {
     fill: var(--faint);
     font-size: 10px;
-    font-family: var(--mono);
+    font-family: var(--sans);
 }
 
 .mip-grid-line {
-    stroke: rgba(122, 112, 97, 0.2);
+    stroke: rgba(85, 99, 106, 0.2);
     stroke-width: 1;
 }
 
 /* Faint unlabeled 2×/5× guides between decades on log axes. */
 .mip-grid-minor {
-    stroke: rgba(122, 112, 97, 0.1);
+    stroke: rgba(85, 99, 106, 0.1);
     stroke-width: 1;
     stroke-dasharray: 2 3;
 }
 
 .mip-axis-line {
-    stroke: rgba(106, 100, 89, 0.65);
+    stroke: rgba(85, 99, 106, 0.65);
     stroke-width: 1.2;
 }
 
@@ -1030,7 +1203,9 @@ a.badge:hover {
     /* JS sets --p-fill/--p-stroke inline per point; the fallbacks are theme-aware
        so a dot with unset vars still reads in dark mode. */
     fill: var(--p-fill, var(--teal));
-    stroke: var(--p-stroke, var(--accent-d));
+    /* A rim in a darker shade of the point's own colour keeps overlapping
+       points apart in both themes. */
+    stroke: var(--p-stroke, color-mix(in oklab, var(--p-fill, var(--teal)) 60%, #000));
     stroke-width: 1;
     pointer-events: none;
     transition: r 0.12s ease, fill 0.12s ease, stroke 0.12s ease;
@@ -1070,17 +1245,49 @@ a.badge:hover {
     display: none;
 }
 
+/* A quadratic (QUBO-type) model is a ring in its problem's colour. */
+.mip-dot.ring {
+    fill: var(--surface);
+    stroke: var(--p-fill, var(--teal));
+    stroke-width: 1.8;
+}
+
+.mip-pt:hover .mip-dot.ring,
+.mip-pt:has(.mip-point:focus-visible) .mip-dot.ring,
+.mip-dot.ring.active {
+    fill: var(--surface);
+    stroke: var(--warm-d);
+    stroke-width: 2.4;
+}
+
+/* Outside the current selection: kept as grey context, not clickable. */
+.mip-pt.dim {
+    pointer-events: none;
+}
+
+.mip-pt.dim .mip-dot {
+    fill: var(--border);
+    stroke: none;
+}
+
+.mip-pt.dim .mip-dot.ring {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 1.2;
+}
+
+/* Floats next to the hovered point; instances.js sets left/top. */
 .mip-tooltip {
     position: absolute;
-    right: 0.65rem;
-    top: 0.65rem;
+    z-index: 2;
+    pointer-events: none;
     background: rgba(255, 255, 255, 0.95);
     border: 1px solid var(--border-mid);
     border-radius: var(--r);
     padding: 0.45rem 0.55rem;
     min-width: 220px;
     max-width: 280px;
-    box-shadow: 0 8px 24px rgba(30, 24, 12, 0.1);
+    box-shadow: var(--shadow);
 }
 
 .mip-tooltip-title {
@@ -1100,7 +1307,6 @@ a.badge:hover {
 }
 
 .mip-tooltip-row strong {
-    font-family: var(--mono);
     color: var(--text);
     font-weight: 500;
 }
@@ -1118,10 +1324,10 @@ input[type="text"],
 input[type="number"],
 input[type="date"],
 textarea {
-    padding: 0.38rem 0.7rem;
-    border: 1px solid var(--border);
+    padding: 0.42rem 0.7rem;
+    border: 1px solid var(--border-mid);
     border-radius: var(--r);
-    font-size: 0.83rem;
+    font-size: 0.88rem;
     font-family: var(--sans);
     background: var(--surface);
     color: var(--text);
@@ -1129,7 +1335,7 @@ textarea {
 
 select {
     appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath fill='%236A6459' d='M5 7L0 2h10z'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath fill='%2355636A' d='M5 7L0 2h10z'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 7px center;
     padding-right: 1.8rem;
@@ -1149,9 +1355,8 @@ textarea:focus {
 }
 
 .fi-count {
-    font-family: var(--mono);
-    font-size: 0.76rem;
-    color: var(--faint);
+    font-size: 0.84rem;
+    color: var(--muted);
     margin-left: auto;
     white-space: nowrap;
 }
@@ -1170,12 +1375,14 @@ textarea:focus {
     margin: 0.9rem 0 0.2rem;
 }
 
+/* Tables are ruled the way a typeset paper rules them (booktabs): a heavy rule
+   above and below, a lighter one under the header, hairlines between rows, and
+   no vertical lines or boxes. */
 .tw {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--rl);
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+    border-top: 2px solid var(--navy);
+    border-bottom: 2px solid var(--navy);
 }
 
 /* Edge-fade hint on horizontally scrollable tables. The classes are toggled by
@@ -1200,21 +1407,19 @@ textarea:focus {
 
 table {
     width: 100%;
-    border-collapse: collapse;
-    font-size: 0.83rem;
+    border-collapse: separate;
+    font-size: 0.88rem;
+    border-spacing: 0;
 }
 
 thead th {
-    background: var(--surface2);
-    padding: 0.65rem 1rem;
+    padding: 0.6rem 0.9rem;
     text-align: left;
-    font-size: 0.7rem;
+    font-size: 0.82rem;
     font-weight: 600;
-    color: var(--muted);
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
+    color: var(--navy);
     white-space: nowrap;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--navy);
 }
 
 /* Sortable headers are made focusable (tabindex) by enableTableSorting; give
@@ -1228,87 +1433,77 @@ tbody tr {
     transition: background 0.1s;
 }
 
-/* Alternating row shading carries the row separation, so per-row borders are
-   dropped. Odd rows keep the table surface; even rows take the subtle tint. */
-tbody tr:nth-child(even) {
-    background: var(--row-alt);
+/* Faint separators between rows; none above the first, where the header rule sits. */
+tbody td {
+    border-top: 1px solid var(--line);
+}
+
+tbody tr:first-child td {
+    border-top: 0;
 }
 
 tbody tr:hover {
-    background: var(--accent-l);
+    background: var(--panel);
 }
 
 td {
-    padding: 0.6rem 1rem;
+    padding: 0.62rem 0.9rem;
     vertical-align: middle;
 }
 
 td.mono {
     font-family: var(--mono);
-    font-size: 0.78rem;
+    font-size: 0.8rem;
+    white-space: nowrap;
 }
 
 td.num {
-    font-family: var(--mono);
-    font-size: 0.8rem;
     text-align: right;
 }
 
 .rlink {
-    color: var(--navy);
-    text-decoration: underline;
-    text-decoration-style: dotted;
-    text-decoration-color: var(--border-mid);
-    text-underline-offset: 2px;
+    color: var(--accent-d);
+    text-decoration: none;
+    text-underline-offset: 3px;
     cursor: pointer;
 }
 
 .rlink:hover {
     color: var(--accent);
-    text-decoration-style: solid;
-    text-decoration-color: var(--accent);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
 }
 
 .dl {
-    font-family: var(--mono);
-    font-size: 0.7rem;
-    padding: 0.22rem 0.55rem;
-    border: 1px solid var(--border);
-    border-radius: 3px;
-    color: var(--muted);
-    transition: all 0.15s;
+    font-size: 0.78rem;
+    padding: 0;
+    color: var(--accent-d);
+    transition: color 0.12s;
     display: inline-block;
 }
 
 .dl:hover {
-    border-color: var(--teal);
-    color: var(--teal);
-    background: var(--teal-l);
+    color: var(--accent);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
 }
 
 .status-pill {
-    font-family: var(--mono);
-    font-size: 0.67rem;
-    padding: 0.18rem 0.52rem;
-    border-radius: 20px;
+    font-size: 0.76rem;
+    line-height: 1.35;
+    padding: 0.14rem 0.5rem;
+    border-radius: 3px;
     font-weight: 500;
     display: inline-block;
     white-space: nowrap;
-}
-
-/* Inside a badge row (e.g. the instance header), the status pill sits next to
-   plain .badge chips, so match their shape and metrics for one normalized set.
-   Standalone status pills in tables / the leaderboard keep the rounder form. */
-.pcard-foot .status-pill {
-    border-radius: 3px;
-    padding: 0.18rem 0.48rem;
 }
 
 .back {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    font-size: 0.83rem;
+    font-size: 0.86rem;
     color: var(--muted);
     margin-bottom: 0.6rem;
 }
@@ -1326,10 +1521,9 @@ td.num {
     margin-bottom: 1.4rem;
     font-family: var(--mono);
     font-size: 0.75rem;
-    border: 1px solid var(--border);
-    border-radius: var(--rl);
+    border-radius: var(--r);
     padding: 0.3rem 0.5rem;
-    background: var(--surface);
+    background: var(--panel);
 }
 
 .inst-nav-btn {
@@ -1418,8 +1612,8 @@ a.inst-nav-btn:hover {
     overflow-y: auto;
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: var(--rl);
-    box-shadow: 0 4px 12px rgba(0,0,0,.10);
+    border-radius: var(--r);
+    box-shadow: var(--shadow);
     list-style: none;
     margin: 0;
     padding: 0.25rem 0;
@@ -1446,47 +1640,65 @@ a.inst-nav-btn:hover {
 
 .dh {
     display: grid;
-    grid-template-columns: 1fr 320px;
-    gap: 2rem;
+    grid-template-columns: 1fr 340px;
+    gap: 3rem;
     align-items: start;
     margin-bottom: 2rem;
 }
 
 .d-num {
-    font-family: var(--mono);
-    font-size: 0.75rem;
-    color: var(--faint);
-    margin-bottom: 0.35rem;
+    font-size: 0.86rem;
+    color: var(--muted);
+    margin-bottom: 0.5rem;
 }
 
 .d-title {
-    font-size: 1.9rem;
-    font-weight: 700;
-    color: var(--navy);
+    font-size: clamp(2.1rem, 1.5rem + 1.8vw, 3rem);
+    font-weight: 400;
     margin-top: 0;         /* reset the UA <h1> top margin when .d-title is an <h1> */
-    margin-bottom: 0.2rem;
-    line-height: 1.15;
+    margin-bottom: 0.4rem;
+    line-height: 1.08;
+    overflow-wrap: anywhere;
 }
 
 .d-sub {
     color: var(--muted);
-    font-size: 0.9rem;
+    font-size: 1.25rem;
     font-family: var(--serif);
     font-style: italic;
-    margin-bottom: 0.7rem;
+    margin-bottom: 0.9rem;
+    line-height: 1.3;
 }
 
 .d-meta {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--rl);
-    padding: 1.15rem 1.35rem;
+    padding: 1rem 0 1.1rem;
     /* A compact spec-sheet: short facts pair up two-per-row; link/text rows
        (.mr-wide) span the full width so long values never wrap mid-word. */
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.95rem 1.5rem;
     align-content: start;
+    border-top: 2px solid var(--navy);
+    border-bottom: 2px solid var(--navy);
+}
+
+/* Instance page: size, best value and record credits share one sheet, three
+   facts to a row (two on tablets, one on phones). */
+.d-facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+    .d-meta.d-facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        max-width: none;
+    }
+}
+
+@media (max-width: 560px) {
+    .d-meta.d-facts {
+        grid-template-columns: 1fr;
+    }
 }
 
 .mr {
@@ -1502,60 +1714,49 @@ a.inst-nav-btn:hover {
 
 .mk {
     color: var(--muted);
-    font-size: 0.66rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    font-size: 0.78rem;
 }
 
 .mv {
-    font-family: var(--mono);
-    font-size: 0.86rem;
+    font-size: 1rem;
     font-weight: 500;
     color: var(--text);
     line-height: 1.35;
     overflow-wrap: break-word;
 }
 
-.submission-links {
-    align-items: center;
+/* Prose values on a full-width fact-sheet row (workflow, reference, remarks). */
+.mv-prose {
+    font-weight: 400;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    max-width: 78ch;
 }
 
-.meta-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.7rem;
-    margin-bottom: 1.4rem;
+.mv-prose a,
+.d-sub a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+    text-decoration-color: var(--border-mid);
 }
 
-.meta-item {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--r);
-    padding: 0.65rem 0.8rem;
+.mv-prose a {
+    color: var(--accent-d);
 }
 
-.meta-k {
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--faint);
-    margin-bottom: 0.25rem;
-}
-
-.meta-v {
-    font-size: 0.82rem;
-    color: var(--text);
-    font-family: var(--mono);
-    overflow-wrap: anywhere;
+.mv-prose a:hover,
+.d-sub a:hover {
+    color: var(--accent);
+    text-decoration-color: currentColor;
 }
 
 .d-desc {
     font-family: var(--serif);
-    font-size: 0.97rem;
+    font-size: 1.13rem;
     color: var(--text);
-    line-height: 1.82;
+    line-height: 1.62;
     margin-bottom: 1.5rem;
     /* No-picture intro: span the full content width. The two-column layout used
        when a picture is present is set up separately via .d-desc-layout below. */
@@ -1757,7 +1958,6 @@ a.inst-nav-btn:hover {
     display: block;
     width: 100%;
     height: auto;
-    border: 1px solid var(--border);
     border-radius: var(--r);
     background: #fff;
 }
@@ -1769,10 +1969,10 @@ a.inst-nav-btn:hover {
     display: block;
     width: 100%;
     height: auto;
-    border: 1px solid var(--border);
-    border-radius: var(--r);
+    border-radius: var(--rl);
     background: var(--surface);
     padding: 0.6rem;
+    border: 1px solid var(--border);
 }
 
 .d-desc {
@@ -1805,13 +2005,43 @@ a.inst-nav-btn:hover {
 .resource-desc h1,
 .resource-desc h2,
 .resource-desc h3 {
-    font-family: var(--sans);
-    font-size: 0.86rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--faint);
-    margin: 1.25rem 0 0.65rem;
+    font-size: 1.3rem;
+    margin: 1.9rem 0 0.6rem;
+}
+
+.d-desc > :first-child,
+.d-desc-content > :first-child,
+.resource-desc > :first-child {
+    margin-top: 0;
+}
+
+/* Links inside running text: coloured and underlined, so they are not told
+   apart from the prose by colour alone. */
+.d-desc a,
+.resource-desc a,
+.participate-lead a,
+.info-card a,
+.req-list a,
+.committee-bio a,
+.resp-desc a,
+.callout p a,
+.ph p a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+}
+
+.d-desc a:hover,
+.resource-desc a:hover,
+.participate-lead a:hover,
+.info-card a:hover,
+.req-list a:hover,
+.committee-bio a:hover,
+.resp-desc a:hover,
+.callout p a:hover,
+.ph p a:hover {
+    color: var(--accent-d);
 }
 
 .d-desc p,
@@ -1842,9 +2072,8 @@ a.inst-nav-btn:hover {
 
 .formula {
     background: var(--surface2);
-    border-left: 3px solid var(--accent);
     padding: 0.65rem 1rem;
-    border-radius: 0 var(--r) var(--r) 0;
+    border-radius: var(--r);
     font-family: var(--mono);
     font-size: 0.8rem;
     margin: 0.6rem 0 1.8rem;
@@ -1853,20 +2082,18 @@ a.inst-nav-btn:hover {
 }
 
 .ss-title {
-    font-size: 0.78rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--faint);
-    margin-bottom: 0.7rem;
-    padding-bottom: 0.35rem;
-    border-bottom: 1px solid var(--border);
+    font-family: var(--display);
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--navy);
+    margin: 2.6rem 0 1rem;
 }
 
 /* Collapsible problem-page sections (Performance / Submissions / Instances).
    Native <details>; the summary is styled like a section heading with a caret. */
 .prob-section {
-    margin-top: 1.6rem;
+    margin-top: 2.8rem;
 }
 
 .prob-section > summary {
@@ -1874,15 +2101,14 @@ a.inst-nav-btn:hover {
     cursor: pointer;
     display: flex;
     align-items: center;
-    gap: 0.55rem;
-    font-size: 0.78rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--faint);
-    padding-bottom: 0.4rem;
-    border-bottom: 1px solid var(--border);
-    transition: color 0.15s;
+    gap: 0.6rem;
+    font-family: var(--display);
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--navy);
+    padding-bottom: 0.45rem;
+    transition: color 0.12s;
     user-select: none;
 }
 
@@ -1894,9 +2120,9 @@ a.inst-nav-btn:hover {
     content: "";
     width: 0;
     height: 0;
-    border-left: 5px solid currentColor;
-    border-top: 4px solid transparent;
-    border-bottom: 4px solid transparent;
+    border-left: 6px solid currentColor;
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
     transition: transform 0.15s;
     flex-shrink: 0;
 }
@@ -1920,40 +2146,38 @@ a.inst-nav-btn:hover {
 .prob-section-title {
     margin: 0;
     font: inherit;
-    letter-spacing: inherit;
-    text-transform: inherit;
     color: inherit;
     display: inline;
 }
 
 .prob-section-body {
-    padding-top: 0.9rem;
+    padding-top: 1.1rem;
 }
 
 .ps-count {
-    font-weight: 500;
-    color: var(--faint);
-    text-transform: none;
-    letter-spacing: 0;
+    font-family: var(--sans);
+    font-size: 0.9rem;
+    font-weight: 400;
+    color: var(--muted);
 }
 
+/* Uploaded models: a ruled list, one line per file. */
 .resource-list {
-    display: grid;
-    gap: 0.75rem;
     margin-bottom: 1.5rem;
+    border-top: 2px solid var(--navy);
+    border-bottom: 2px solid var(--navy);
 }
 
 .resource-item {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--rl);
-    padding: 1rem 1.15rem;
+    padding: 0.7rem 0;
+}
+
+.resource-item + .resource-item {
+    border-top: 1px solid var(--line);
 }
 
 .resource-item details {
-    margin-top: 0.8rem;
-    border-top: 1px solid var(--border);
-    padding-top: 0.75rem;
+    margin-top: 0.35rem;
 }
 
 .resource-item summary {
@@ -1962,8 +2186,8 @@ a.inst-nav-btn:hover {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    font-size: 0.78rem;
-    font-weight: 600;
+    font-size: 0.84rem;
+    font-weight: 500;
     color: var(--accent);
     transition: color 0.15s;
 }
@@ -2001,40 +2225,37 @@ a.inst-nav-btn:hover {
 .resource-desc {
     margin-top: 0.75rem;
     font-family: var(--serif);
-    font-size: 0.94rem;
-    line-height: 1.75;
+    font-size: 1.08rem;
+    line-height: 1.6;
 }
 
 .resource-head {
     display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-    align-items: start;
-    margin-bottom: 0.45rem;
+    flex-wrap: wrap;
+    gap: 0.2rem 1rem;
+    align-items: baseline;
+}
+
+.resource-head .dl {
+    margin-left: auto;
 }
 
 .resource-title {
-    font-weight: 700;
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    font-weight: 500;
     color: var(--navy);
     word-break: break-word;
 }
 
 .resource-sub {
-    font-size: 0.78rem;
+    font-size: 0.84rem;
     color: var(--muted);
-    font-family: var(--mono);
-}
-
-.resource-meta {
-    display: flex;
-    gap: 0.4rem;
-    flex-wrap: wrap;
 }
 
 .empty-state {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--rl);
+    background: var(--panel);
+    border-radius: var(--r);
     padding: 1.2rem 1.4rem;
     color: var(--muted);
     font-size: 0.88rem;
@@ -2049,14 +2270,16 @@ a.inst-nav-btn:hover {
 }
 
 .sp-title {
-    font-size: 0.97rem;
-    font-weight: 600;
+    font-family: var(--display);
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1.2;
     color: var(--navy);
     margin-bottom: 1rem;
 }
 
 .sub-note {
-    font-size: 0.82rem;
+    font-size: 0.86rem;
     color: var(--muted);
     margin-bottom: 1rem;
 }
@@ -2074,10 +2297,9 @@ a.inst-nav-btn:hover {
 }
 
 .ff label {
-    font-size: 0.75rem;
+    font-size: 0.82rem;
     color: var(--muted);
-    font-weight: 600;
-    letter-spacing: 0.04em;
+    font-weight: 500;
 }
 
 .ff textarea {
@@ -2086,9 +2308,9 @@ a.inst-nav-btn:hover {
 }
 
 .ff-hint {
-    font-size: 0.68rem;
+    font-size: 0.76rem;
     color: var(--faint);
-    line-height: 1.3;
+    line-height: 1.35;
 }
 
 .ff-full {
@@ -2097,11 +2319,10 @@ a.inst-nav-btn:hover {
 
 .code-pre {
     background: var(--surface2);
-    border: 1px solid var(--border);
     border-radius: var(--r);
     padding: 0.75rem 1rem;
     font-family: var(--mono);
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     white-space: pre-wrap;
     word-break: break-all;
 }
@@ -2118,8 +2339,7 @@ a.inst-nav-btn:hover {
 .lb-empty {
     text-align: center;
     padding: 3rem 0;
-    font-family: var(--mono);
-    font-size: 0.82rem;
+    font-size: 0.88rem;
     color: var(--faint);
 }
 
@@ -2169,27 +2389,9 @@ a.inst-nav-btn:hover {
         max-width: 420px;
     }
 
-    .meta-grid {
-        grid-template-columns: 1fr;
-    }
-
     .chart-head {
         flex-direction: column;
         gap: 0.45rem;
-    }
-
-    .mip-chart-wrap {
-        min-height: 390px;
-    }
-
-    .mip-chart-wrap svg {
-        min-height: 390px;
-    }
-
-    .mip-tooltip {
-        position: static;
-        margin: 0.55rem;
-        max-width: none;
     }
 
     .fg {
@@ -2214,10 +2416,6 @@ a.inst-nav-btn:hover {
         --content-w: 100%;
     }
 
-    .hero h1 {
-        font-size: 1.9rem;
-    }
-
     .stats-bar {
         grid-template-columns: repeat(2, 1fr);
     }
@@ -2227,7 +2425,11 @@ a.inst-nav-btn:hover {
     }
 
     .page {
-        padding: 1.5rem 0.9rem 4rem;
+        padding: 1.75rem 0.9rem 4rem;
+    }
+
+    .page > section + section {
+        margin-top: 3.25rem;
     }
 
     .nav-links {
@@ -2273,7 +2475,7 @@ a.inst-nav-btn:hover {
         padding: 0.3rem 0.5rem;
     }
 
-    .remarks-toggle {
+    .sub-toggle {
         min-width: 2.5rem;
         min-height: 2.5rem;
     }
@@ -2282,10 +2484,10 @@ a.inst-nav-btn:hover {
 /* ---- "Why it matters" line on problem cards (ported from reference site) ---- */
 .pcard-why {
     font-family: var(--serif);
-    font-size: 0.84rem;
-    line-height: 1.55;
-    color: var(--muted);
-    margin: 0 0 0.85rem;
+    font-size: 1.04rem;
+    line-height: 1.5;
+    color: var(--text);
+    margin: 0 0 0.9rem;
 }
 
 /* ---- Submit callout (ported from reference site) ---- */
@@ -2300,22 +2502,17 @@ a.inst-nav-btn:hover {
        top-level section), not its own borders — see index.html / leaderboard.html. */
 }
 
-.callout .hero-eyebrow {
-    margin-bottom: 0.4rem;
-}
-
 .callout h2 {
-    font-size: 1.4rem;
-    font-weight: 700;
-    color: var(--navy);
-    margin-bottom: 0.5rem;
+    font-size: 1.6rem;
+    margin-bottom: 0.6rem;
 }
 
 .callout p {
-    max-width: 720px;
-    color: var(--muted);
+    max-width: 40em;
+    color: var(--text);
     font-family: var(--serif);
-    font-size: 0.95rem;
+    font-size: 1.13rem;
+    line-height: 1.55;
 }
 
 .callout-actions {
@@ -2341,9 +2538,9 @@ a.inst-nav-btn:hover {
     max-width: var(--content-w);
     margin: 0 auto;
     padding: 1.6rem 1.5rem 2.4rem;
-    border-top: 1px solid var(--border);
     color: var(--muted);
-    font-size: 0.82rem;
+    font-size: 0.84rem;
+    border-top: 1px solid var(--border);
 }
 
 .site-footer a {
@@ -2389,19 +2586,46 @@ a.inst-nav-btn:hover {
     justify-content: center;
     width: 30px;
     height: 28px;
-    font-size: 0.95rem;
-    line-height: 1;
     color: var(--muted);
-    border: 1px solid var(--border);
+    border: 0;
     border-radius: var(--r);
     background: transparent;
-    transition: all 0.15s;
+    transition: color 0.12s, background 0.12s;
     flex-shrink: 0;
 }
 
 .theme-toggle:hover {
-    color: var(--accent-d);
-    border-color: var(--accent);
+    color: var(--navy);
+    background: var(--surface2);
+}
+
+/* The toggle icons are drawn, not typed, so they take the text colour and never
+   fall back to a colour emoji: a moon in light mode, a sun in dark mode, and
+   bars / a cross for the phone menu. */
+.theme-toggle::before,
+.nav-toggle::before {
+    content: "";
+    width: 18px;
+    height: 18px;
+    background: currentColor;
+    -webkit-mask: var(--icon) center / contain no-repeat;
+    mask: var(--icon) center / contain no-repeat;
+}
+
+.theme-toggle {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z'/%3E%3C/svg%3E");
+}
+
+:root[data-theme="dark"] .theme-toggle {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1l2.1-2.1M17 7l2.1-2.1' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+.nav-toggle {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 7h16M4 12h16M4 17h16' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+nav.open .nav-toggle {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 6l12 12M18 6L6 18' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
 :root[data-theme="dark"] {
@@ -2409,7 +2633,6 @@ a.inst-nav-btn:hover {
     --bg: #14191b;
     --surface: #1b2225;
     --surface2: #232c30;
-    --row-alt: #1f282b;
     --border: #2e393d;
     --border-mid: #3d4a4f;
     --text: #e7eceb;
@@ -2464,15 +2687,14 @@ a.inst-nav-btn:hover {
     /* "ink"/heading color becomes light in dark mode. */
     --navy: #e7eceb;
     --shadow: 0 16px 38px rgba(0, 0, 0, 0.45);
+    --panel: #1b2225;
+    --fill: #283236;
+    --line: #262f33;
 }
 
 :root[data-theme="dark"] nav {
     background: rgba(20, 25, 27, 0.95);
     border-bottom-color: var(--border);
-}
-
-:root[data-theme="dark"] .error-box {
-    border-color: #6a3329;
 }
 
 /* Form controls: recolor the inline dropdown arrow for contrast. */
@@ -2481,23 +2703,8 @@ a.inst-nav-btn:hover {
 }
 
 /* Interactive MIP chart surfaces that used hard-coded light fills. */
-:root[data-theme="dark"] .mip-chart-wrap {
-    background:
-        radial-gradient(circle at 12% 8%, rgba(63, 169, 179, 0.08) 0%, transparent 30%),
-        radial-gradient(circle at 90% 85%, rgba(217, 138, 94, 0.08) 0%, transparent 35%),
-        var(--surface);
-}
-
 :root[data-theme="dark"] .mip-tooltip {
     background: rgba(27, 34, 37, 0.97);
-}
-
-:root[data-theme="dark"] .chart-legend .legend-item {
-    background: rgba(27, 34, 37, 0.8);
-}
-
-:root[data-theme="dark"] .chart-legend .legend-item.on {
-    background: rgba(35, 44, 48, 0.95);
 }
 
 :root[data-theme="dark"] .mip-grid-line {
@@ -2528,7 +2735,7 @@ a.inst-nav-btn:hover {
     list-style: none;
     margin: 0 0 1.6rem;
     padding: 0;
-    font-size: 0.83rem;
+    font-size: 0.88rem;
     color: var(--muted);
 }
 
@@ -2545,18 +2752,18 @@ a.inst-nav-btn:hover {
     width: 20px;
     height: 20px;
     border-radius: 999px;
-    background: var(--accent);
-    color: #fff;
-    font-family: var(--mono);
-    font-size: 0.72rem;
+    background: var(--navy);
+    color: var(--bg);
+    font-size: 0.76rem;
     font-weight: 600;
 }
 
 .sp-hint {
     font-weight: 400;
-    font-size: 0.78rem;
-    color: var(--faint);
+    font-size: 0.82rem;
+    color: var(--muted);
     margin-left: 0.4rem;
+    font-family: var(--sans);
 }
 
 .sp-actions {
@@ -2583,11 +2790,10 @@ a.inst-nav-btn:hover {
 }
 
 .srow {
-    border: 1px solid var(--border);
-    border-radius: var(--rl);
+    border-radius: var(--r);
     padding: 0.9rem 1rem;
     margin-bottom: 0.8rem;
-    background: var(--surface);
+    background: var(--panel);
 }
 
 .srow-top {
@@ -2680,9 +2886,8 @@ a.inst-nav-btn:hover {
 }
 
 .srow-num {
-    font-family: var(--mono);
-    font-size: 0.72rem;
-    color: var(--faint);
+    font-size: 0.8rem;
+    color: var(--muted);
 }
 
 .srow-del {
@@ -2690,16 +2895,14 @@ a.inst-nav-btn:hover {
     align-items: center;
     gap: 0.3rem;
     padding: 0.28rem 0.6rem;
-    border: 1px solid var(--border);
     border-radius: var(--r);
     color: var(--muted);
-    font-size: 0.76rem;
-    font-weight: 600;
+    font-size: 0.8rem;
+    font-weight: 500;
     transition: all 0.15s;
 }
 
 .srow-del:hover {
-    border-color: var(--red);
     color: var(--red);
     background: var(--red-l);
 }
@@ -2710,15 +2913,13 @@ a.inst-nav-btn:hover {
 }
 
 .srow-adv {
-    margin-top: 0.7rem;
-    border-top: 1px solid var(--border);
-    padding-top: 0.7rem;
+    margin-top: 0.9rem;
 }
 
 .srow-adv summary {
     cursor: pointer;
-    font-size: 0.78rem;
-    font-weight: 600;
+    font-size: 0.84rem;
+    font-weight: 500;
     color: var(--accent);
     list-style: none;
     margin-bottom: 0.7rem;
@@ -2740,11 +2941,11 @@ a.inst-nav-btn:hover {
 .pill-warn,
 .pill-err {
     display: inline-block;
-    font-family: var(--mono);
-    font-size: 0.68rem;
-    padding: 0.16rem 0.5rem;
-    border-radius: 20px;
-    font-weight: 600;
+    font-size: 0.76rem;
+    line-height: 1.35;
+    padding: 0.14rem 0.5rem;
+    border-radius: 3px;
+    font-weight: 500;
 }
 
 .pill-ok {
@@ -2770,11 +2971,10 @@ textarea.invalid {
 }
 
 .vblock {
-    border: 1px solid var(--border);
     border-radius: var(--r);
     padding: 0.6rem 0.8rem;
     margin-bottom: 0.6rem;
-    background: var(--surface2);
+    background: var(--panel);
 }
 
 .vb-head {
@@ -2786,7 +2986,7 @@ textarea.invalid {
 }
 
 .vmsg {
-    font-size: 0.82rem;
+    font-size: 0.86rem;
     line-height: 1.5;
     padding: 0.1rem 0;
 }
@@ -2842,19 +3042,17 @@ textarea.invalid {
     justify-content: center;
     width: 34px;
     height: 30px;
-    font-size: 1.05rem;
-    line-height: 1;
     color: var(--text);
-    border: 1px solid var(--border);
+    border: 0;
     border-radius: var(--r);
     background: transparent;
     flex-shrink: 0;
-    transition: all 0.15s;
+    transition: color 0.12s, background 0.12s;
 }
 
 .nav-toggle:hover {
-    color: var(--accent-d);
-    border-color: var(--accent);
+    color: var(--navy);
+    background: var(--surface2);
 }
 
 /* Mid widths (1281–1440px): the 8 links fit the 84% column but the search
@@ -2951,19 +3149,16 @@ textarea.invalid {
 
 .conv-tick {
     fill: var(--faint);
-    font-family: var(--mono);
-    font-size: 10px;
+    font-family: var(--sans);
+    font-size: 10.5px;
 }
 
 .conv-legend {
     display: flex;
     align-items: center;
-    gap: 0.8rem;
+    gap: 0.4rem 0.9rem;
     flex-wrap: wrap;
-    font-family: var(--mono);
-    font-size: 0.7rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    font-size: 0.8rem;
     color: var(--muted);
 }
 
@@ -3004,9 +3199,8 @@ textarea.invalid {
 
 .conv-axis-title {
     fill: var(--muted);
-    font-family: var(--mono);
-    font-size: 10px;
-    letter-spacing: 0.04em;
+    font-family: var(--sans);
+    font-size: 10.5px;
 }
 
 /* Performance section: shared grouping toggle above the charts */
@@ -3019,12 +3213,18 @@ textarea.invalid {
 /* Portfolio λ panel: the selector plus a short explanatory caption, framed so
    the risk-aversion sweep reads as one unit above the per-λ instance body. */
 .lambda-panel {
-    border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--rl);
     padding: 0.9rem 1rem;
     margin: 0.4rem 0 1.4rem;
-    background: var(--surface, transparent);
+    background: var(--surface);
+    border: 1px solid var(--border);
 }
+/* The λ frontier spans the page; cap its height so it does not push the rest
+   of the instance below the fold. */
+.frontier-card .conv-svg {
+    max-height: 300px;
+}
+
 .lambda-help {
     margin: 0.7rem 0 0;
     max-width: 70ch;
@@ -3047,11 +3247,9 @@ textarea.invalid {
     flex-wrap: wrap;
 }
 .lambda-selector-label {
-    font-family: var(--mono);
-    font-size: 0.72rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--muted);
+    font-size: 0.86rem;
+    font-weight: 500;
+    color: var(--text);
 }
 
 /* Two charts per row to keep the section compact. Each chart stays one column
@@ -3073,6 +3271,105 @@ textarea.invalid {
     max-height: 360px;
 }
 
+/* ---- Home-page progress plots (misc/ci/site_builder/progress.py) ----
+   Two chart cards side by side. Each figure ships a wide and a narrow SVG;
+   exactly one is shown, so labels stay legible on a phone. */
+.prog-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.2rem;
+    margin-bottom: 2.5rem;
+}
+
+.prog-grid > .chart-card {
+    margin-bottom: 0;
+}
+
+.prog-grid .conv-svg {
+    max-height: 460px;
+}
+
+.prog-narrow {
+    display: none;
+}
+
+.prog-legend {
+    margin-bottom: 0.2rem;
+}
+
+.prog-line {
+    fill: none;
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+/* Markers carry a ring in the card colour so overlapping ones stay separate. */
+.prog-pt {
+    stroke: var(--surface);
+    stroke-width: 1.5;
+}
+
+/* Invisible, larger hover target around a marker (shows its <title>). */
+.prog-hit {
+    fill: transparent;
+    stroke: none;
+}
+
+.prog-ref {
+    stroke: var(--border-mid);
+    stroke-width: 1;
+    stroke-dasharray: 4 3;
+}
+
+.prog-track {
+    stroke: var(--border-mid);
+    stroke-width: 3;
+    stroke-linecap: round;
+}
+
+.prog-key-track {
+    display: inline-block;
+    width: 18px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--border-mid);
+}
+
+.prog-val {
+    fill: var(--text);
+    font-family: var(--sans);
+    font-size: 10.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.prog-row {
+    fill: var(--text);
+    font-family: var(--sans);
+    font-size: 11px;
+}
+
+@media (max-width: 900px) {
+    .prog-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .prog-wide {
+        display: none;
+    }
+
+    .prog-narrow {
+        display: block;
+    }
+
+    .prog-grid .conv-svg {
+        max-height: none;
+    }
+}
+
 /* Stack the charts one per row on narrow screens. This override must follow the
    base .perf-charts rule above: both have equal specificity, so source order is
    what makes it win once the viewport is narrow. */
@@ -3086,26 +3383,22 @@ textarea.invalid {
 .seg-toggle {
     display: inline-flex;
     flex-shrink: 0;
-    border: 1px solid var(--border-mid);
-    border-radius: 7px;
-    overflow: hidden;
+    border-radius: var(--r);
+    background: var(--fill);
+    padding: 2px;
+    gap: 2px;
 }
 
 .seg-btn {
-    font-family: var(--mono);
-    font-size: 0.68rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    padding: 0.34rem 0.62rem;
+    font-family: var(--sans);
+    font-size: 0.82rem;
+    padding: 0.36rem 0.72rem;
     background: transparent;
     color: var(--muted);
     border: none;
     cursor: pointer;
-    transition: background 0.15s, color 0.15s;
-}
-
-.seg-btn + .seg-btn {
-    border-left: 1px solid var(--border-mid);
+    transition: background 0.12s, color 0.12s;
+    border-radius: calc(var(--r) - 2px);
 }
 
 .seg-btn:hover {
@@ -3113,8 +3406,9 @@ textarea.invalid {
 }
 
 .seg-btn.on {
-    background: var(--accent);
-    color: #fff;
+    background: var(--bg);
+    color: var(--navy);
+    font-weight: 500;
 }
 
 /* Open diamond: heuristic series marker in the chart legend. */
@@ -3138,17 +3432,14 @@ textarea.invalid {
     display: inline-block;
 }
 
-/* Submission compute-paradigm badge (quantum HW / quantum sim / classical). */
+/* Submission compute paradigm (quantum HW / quantum sim / classical): a colour
+   dot and its name, set as plain text so it does not compete with the status
+   badges beside it. */
 .cat-badge {
     display: inline-flex;
     align-items: center;
-    gap: 0.32rem;
-    font-family: var(--mono);
-    font-size: 0.67rem;
-    padding: 0.18rem 0.5rem;
-    border-radius: 20px;
-    background: var(--surface2);
-    color: var(--muted);
+    gap: 0.4rem;
+    color: var(--text);
     white-space: nowrap;
 }
 
@@ -3167,10 +3458,10 @@ textarea.invalid {
 
 .participate-lead {
     font-family: var(--serif);
-    font-size: 0.97rem;
-    color: var(--muted);
-    line-height: 1.78;
-    max-width: 72ch;
+    font-size: 1.13rem;
+    color: var(--text);
+    line-height: 1.6;
+    max-width: 40em;
     margin-bottom: 1.6rem;
 }
 
@@ -3180,18 +3471,28 @@ textarea.invalid {
     margin: -0.5rem 0 2rem;
 }
 
+/* A .sh that carries one of the spacing modifiers below heads a sub-section, so
+   it steps down a size from the section headings. */
+.sh-mt .sh-title,
+.sh-mt-sm .sh-title,
+.sh-mt-md .sh-title,
+.sh-mt-lg .sh-title {
+    font-size: 1.25rem;
+}
+
 /* Sub-section headings (.sh) used within a section — add top spacing so they
    don't run into the preceding element. */
-.sh-mt    { margin-top: 1.25rem; }
+.sh-mt    { margin-top: 2rem; }
 .sh-mt-sm { margin-top: 0.25rem; }
-.sh-mt-md { margin-top: 1rem; }
-.sh-mt-lg { margin-top: 1.5rem; }
+.sh-mt-md { margin-top: 1.75rem; }
+.sh-mt-lg { margin-top: 2.25rem; }
 
 /* "Optional" label inside a section heading. */
 .sh-optional {
     font-weight: 400;
-    font-size: 0.85em;
+    font-size: 0.6em;
     color: var(--muted);
+    font-family: var(--sans);
 }
 
 /* Prose paragraphs that follow a sub-heading need a small top nudge. */
@@ -3225,18 +3526,7 @@ textarea.invalid {
     position: relative;
 }
 
-/* dotted connector runs down the left alongside the nodes */
-.timeline::before {
-    content: "";
-    position: absolute;
-    top: 1.05rem;
-    left: 1.05rem;
-    width: 0;
-    height: calc(100% - 2.1rem);
-    border-left: 2px dashed var(--border);
-    z-index: 0;
-}
-
+/* connector runs down the left alongside the nodes */
 .tl-item {
     display: flex;
     flex-direction: row;
@@ -3251,11 +3541,11 @@ textarea.invalid {
 .tl-item:last-child { padding-bottom: 0; }
 
 .tl-node {
-    width: 2.1rem;
-    height: 2.1rem;
+    width: 2rem;
+    height: 2rem;
     border-radius: 50%;
-    background: var(--accent);
-    color: #fff;
+    background: var(--navy);
+    color: var(--bg);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -3265,9 +3555,8 @@ textarea.invalid {
 }
 
 .tl-num {
-    font-family: var(--mono);
-    font-size: 0.82rem;
-    font-weight: 700;
+    font-size: 0.88rem;
+    font-weight: 600;
     line-height: 1;
 }
 
@@ -3275,23 +3564,25 @@ textarea.invalid {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    padding-top: 0.25rem;
+    padding-top: 0.15rem;
 }
 
 .tl-title {
+    font-family: var(--display);
     font-weight: 700;
-    font-size: 0.93rem;
+    font-size: 1.25rem;
     color: var(--navy);
-    margin-bottom: 0.35rem;
-    line-height: 1.35;
+    margin-bottom: 0.3rem;
+    line-height: 1.25;
 }
 
 .tl-desc {
     font-family: var(--serif);
-    font-size: 0.88rem;
-    color: var(--muted);
-    line-height: 1.7;
+    font-size: 1.06rem;
+    color: var(--text);
+    line-height: 1.58;
     margin: 0;
+    max-width: 42em;
 }
 
 .tl-desc a {
@@ -3307,20 +3598,18 @@ textarea.invalid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 1rem;
-    margin-bottom: 0;
 }
 
 .info-card {
-    border-radius: var(--rl);
+    border-radius: var(--r);
     padding: 1.1rem 1.25rem;
-    border: 1px solid transparent;
 }
 
 .info-card p {
     font-family: var(--serif);
-    font-size: 0.88rem;
-    line-height: 1.72;
-    color: var(--muted);
+    font-size: 1.04rem;
+    line-height: 1.55;
+    color: var(--text);
     margin: 0;
 }
 
@@ -3332,7 +3621,6 @@ textarea.invalid {
        an explicit dark text colour so contrast is well above 4.5:1 on every tint. */
     background: var(--surface);
     color: var(--text);
-    border: 1px solid var(--border);
     padding: 0.1em 0.35em;
     border-radius: 3px;
 }
@@ -3345,19 +3633,18 @@ textarea.invalid {
 }
 
 .info-card-head {
-    font-weight: 700;
-    font-size: 0.88rem;
-    letter-spacing: 0.04em;
-    margin-bottom: 0.55rem;
+    font-weight: 600;
+    font-size: 0.92rem;
+    margin-bottom: 0.5rem;
 }
 
-.info-card-ok  { background: var(--green-l);  border-color: #b6d9a8; }
+.info-card-ok  { background: var(--green-l); }
 .info-card-ok  .info-card-head { color: var(--green); }
 
-.info-card-amber { background: var(--amber-l); border-color: #e8d9a0; }
+.info-card-amber { background: var(--amber-l); }
 .info-card-amber .info-card-head { color: var(--amber); }
 
-.info-card-blue  { background: var(--blue-l);  border-color: #a8ccdb; }
+.info-card-blue  { background: var(--blue-l); }
 .info-card-blue  .info-card-head { color: var(--blue); }
 
 /* ---- Required-information table ---- */
@@ -3367,21 +3654,18 @@ textarea.invalid {
    letting row-level hover or striping bleed into it. All other cells use
    the normal global table styles (stripe, hover). */
 .req-table .req-cat {
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--accent);
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--navy);
     white-space: nowrap;
     vertical-align: top;
-    border-right: 2px solid var(--border);
-    background: var(--surface2) !important;
+    background: var(--bg) !important;
 }
 
 /* Thick top border marks the start of each category group across all columns */
 .req-table .req-cat,
 .req-table .req-section-start {
-    border-top: 2px solid var(--border-mid);
+    border-top: 1px solid var(--border-mid);
 }
 
 /* First group has no top divider */
@@ -3399,9 +3683,8 @@ textarea.invalid {
 
 /* ---- Code block (participate page) ---- */
 .code-block {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 6px;
+    background: var(--surface2);
+    border-radius: var(--r);
     padding: 1rem 1.2rem;
     font-family: var(--mono);
     font-size: 0.82rem;
@@ -3415,14 +3698,11 @@ textarea.invalid {
 .req-group { margin-bottom: 1.5rem; }
 
 .req-group-title {
-    font-size: 0.8rem;
+    font-family: var(--display);
+    font-size: 1.15rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--faint);
+    color: var(--navy);
     margin-bottom: 0.65rem;
-    padding-bottom: 0.35rem;
-    border-bottom: 1px solid var(--border);
 }
 
 .req-list {
@@ -3434,19 +3714,18 @@ textarea.invalid {
 
 .req-list li {
     font-family: var(--serif);
-    font-size: 0.91rem;
+    font-size: 1.06rem;
     color: var(--text);
-    line-height: 1.65;
+    line-height: 1.55;
     padding-left: 1.2rem;
     position: relative;
 }
 
 .req-list li::before {
-    content: "—";
+    content: "–";
     position: absolute;
     left: 0;
-    color: var(--accent);
-    font-weight: 600;
+    color: var(--faint);
 }
 
 .req-list code {
@@ -3462,128 +3741,118 @@ textarea.invalid {
 .bp-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    gap: 1rem;
+    gap: 1.2rem;
 }
 
 .bp-card {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--rl);
-    padding: 1.15rem 1.3rem;
+    padding: 1.4rem 1.5rem;
 }
 
 .bp-card-title {
+    font-family: var(--display);
     font-weight: 700;
-    font-size: 0.95rem;
+    font-size: 1.25rem;
     color: var(--navy);
-    margin-bottom: 0.65rem;
+    margin-bottom: 0.6rem;
 }
 
-.bp-card .req-list li { font-size: 0.86rem; }
+.bp-card .req-list li { font-size: 1.04rem; }
 
-/* ---- Committee member cards ---- */
+/* ---- Committee members: one framed card per member ---- */
 .committee-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    gap: 1.1rem;
+    gap: 1.2rem;
 }
 
-.committee-card {
+.committee-card,
+.resp-card {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--rl);
-    padding: 1.3rem 1.4rem;
-    transition: border-color 0.15s, box-shadow 0.15s;
+    padding: 1.4rem 1.5rem;
 }
 
-.committee-card:hover {
-    border-color: var(--accent);
-    box-shadow: 0 4px 14px rgba(0,0,0,0.06);
+/* Column layout so the contact links line up along the bottom of a row. */
+.committee-info {
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
 }
-
-:root[data-theme="dark"] .committee-card:hover {
-    box-shadow: 0 4px 14px rgba(0,0,0,0.45);
-}
-
-.committee-info { min-width: 0; }
 
 .committee-name {
+    font-family: var(--display);
     font-weight: 700;
-    font-size: 1rem;
+    font-size: 1.4rem;
+    line-height: 1.2;
     color: var(--navy);
-    margin-bottom: 0.12rem;
+    margin-bottom: 0.2rem;
 }
 
 .committee-affil {
-    font-family: var(--mono);
-    font-size: 0.74rem;
-    color: var(--accent);
-    margin-bottom: 0.18rem;
+    font-size: 0.9rem;
+    color: var(--text);
+    margin-bottom: 0.1rem;
 }
 
 .committee-role {
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--faint);
-    margin-bottom: 0.65rem;
+    font-size: 0.84rem;
+    color: var(--muted);
+    margin-bottom: 0.7rem;
 }
 
 .committee-bio {
     font-family: var(--serif);
-    font-size: 0.88rem;
-    color: var(--muted);
-    line-height: 1.7;
-    margin: 0 0 0.7rem;
+    font-size: 1.06rem;
+    color: var(--text);
+    line-height: 1.55;
+    margin: 0 0 0.8rem;
+    max-width: 40em;
 }
 
-.committee-contact { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.committee-contact { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: auto; }
 
 .committee-link {
-    font-family: var(--mono);
-    font-size: 0.72rem;
-    color: var(--accent);
-    border: 1px solid var(--border);
-    padding: 0.2rem 0.55rem;
-    border-radius: 3px;
-    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.84rem;
+    color: var(--navy);
+    padding: 0.22rem 0.6rem;
+    border-radius: var(--r);
+    transition: background 0.12s;
+    background: var(--fill);
 }
 
 .committee-link:hover {
-    border-color: var(--accent);
-    background: var(--accent-l);
-    color: var(--accent-d);
+    background: var(--border);
 }
 
 /* ---- Responsibility cards ---- */
 .resp-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    gap: 1rem;
-}
-
-.resp-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-left: 3px solid var(--accent);
-    border-radius: 0 var(--rl) var(--rl) 0;
-    padding: 1rem 1.2rem;
+    gap: 1.2rem;
 }
 
 .resp-title {
+    font-family: var(--display);
     font-weight: 700;
-    font-size: 0.9rem;
+    font-size: 1.25rem;
     color: var(--navy);
-    margin-bottom: 0.45rem;
+    margin-bottom: 0.4rem;
 }
 
 .resp-desc {
     font-family: var(--serif);
-    font-size: 0.87rem;
-    color: var(--muted);
-    line-height: 1.7;
+    font-size: 1.06rem;
+    color: var(--text);
+    line-height: 1.55;
     margin: 0;
+    max-width: 40em;
 }
 
 /* ---- Responsive ---- */
@@ -3602,45 +3871,16 @@ textarea.invalid {
 
 /* =========================================================================
    Affiliations section (index page)
-   Two counter-scrolling rows of stat cards; a count-up number sits to the
-   right of the section heading.  Each card shows an org name + instance count.
+   Two counter-scrolling rows; each entry shows an organization's name and the
+   number of instances it has contributed results for. The total is part of
+   the section heading.
    ========================================================================= */
-
-/* Header row: title on left, animated count on right */
-.affil-header {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 0.9rem;
-}
-
-.affil-count-display {
-    display: flex;
-    align-items: baseline;
-    gap: 0.4rem;
-    flex-shrink: 0;
-}
-
-.affil-count-num {
-    font-family: var(--mono);
-    font-size: 1.5rem;
-    font-weight: 500;
-    color: var(--navy);
-    line-height: 1;
-}
-
-.affil-count-lbl {
-    font-size: 0.75rem;
-    color: var(--muted);
-    letter-spacing: 0.02em;
-}
 
 /* Stack the two tracks with a small gap between them */
 .affil-rows {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 0.9rem;
 }
 
 /* Each row clips overflow and fades at both edges */
@@ -3657,9 +3897,9 @@ textarea.invalid {
 .affil-track {
     display: flex;
     align-items: stretch;
-    gap: 0.55rem;
+    gap: 0;
     width: max-content;
-    padding: 0.2rem 0;
+    padding: 0;
 }
 
 /* Row A scrolls left; row B uses reverse direction for the counter-scroll */
@@ -3689,12 +3929,12 @@ textarea.invalid {
     .affil-rows {
         flex-direction: row;
         flex-wrap: wrap;
-        gap: 0.45rem;
+        gap: 0.9rem 0;
     }
     .affil-track {
         flex-wrap: wrap;
         width: auto;
-        gap: 0.45rem;
+        gap: 0.9rem 0;
         padding: 0;
     }
     .affil-track.affil-track-reverse { display: contents; }
@@ -3706,7 +3946,7 @@ textarea.invalid {
     to   { transform: translateX(var(--affil-shift, -50%)); }
 }
 
-/* Stat card: name on top, instance count below */
+/* One organization: name on top, instance count below, a hairline to its left */
 .affil-chip {
     display: inline-flex;
     flex-direction: column;
@@ -3716,31 +3956,20 @@ textarea.invalid {
     flex-shrink: 0;
     user-select: none;
     cursor: default;
-    padding: 0.5rem 1rem;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--r);
-    transition: border-color 0.15s;
-    min-width: 9rem;
-}
-
-.affil-chip:hover {
-    border-color: var(--accent);
+    padding: 0.15rem 1.5rem;
 }
 
 .affil-chip-name {
-    font-family: var(--sans);
-    font-size: 0.85rem;
-    font-weight: 600;
+    font-size: 0.95rem;
+    font-weight: 500;
     color: var(--text);
     line-height: 1.25;
 }
 
 .affil-chip-stat {
-    font-family: var(--mono);
-    font-size: 0.68rem;
+    font-size: 0.8rem;
     color: var(--muted);
-    margin-top: 0.2rem;
+    margin-top: 0.15rem;
 }
 
 
@@ -3750,58 +3979,57 @@ textarea.invalid {
 
 .lb-view-toggle {
     display: flex;
-    gap: 0;
+    gap: 2px;
     margin-bottom: 1.2rem;
-    border: 1px solid var(--border);
     border-radius: var(--r);
-    overflow: hidden;
     width: fit-content;
+    background: var(--fill);
+    padding: 2px;
 }
 
 .lb-vt-btn {
-    padding: 0.38rem 1.1rem;
+    padding: 0.4rem 1.1rem;
     font-family: var(--sans);
-    font-size: 0.82rem;
-    font-weight: 500;
-    background: var(--surface);
+    font-size: 0.86rem;
+    background: transparent;
     color: var(--muted);
     border: none;
     cursor: pointer;
-    border-right: 1px solid var(--border);
     transition: background 0.12s, color 0.12s;
-}
-
-.lb-vt-btn:last-child {
-    border-right: none;
+    border-radius: calc(var(--r) - 2px);
 }
 
 .lb-vt-btn:hover {
-    background: var(--surface2);
     color: var(--text);
 }
 
 .lb-vt-btn.lb-vt-active {
-    background: var(--accent);
-    color: #fff;
+    background: var(--bg);
+    color: var(--navy);
+    font-weight: 500;
 }
 
 /* =========================================================================
    Leaderboard — per-problem collapsible sections
    Native <details>; the summary reads as a section heading with a caret,
-   the problem badge/name on the left and record counts on the right.
+   the problem badge/name on the left and record counts on the right. The
+   sections form one ruled list, like the tables they open into.
    ========================================================================= */
 
 .lb-sections {
     display: flex;
     flex-direction: column;
-    gap: 0.4rem;
+    gap: 0;
+    border-top: 2px solid var(--navy);
+    border-bottom: 2px solid var(--navy);
 }
 
 .lb-prob-section {
-    border: 1px solid var(--border);
-    border-radius: var(--r);
-    background: var(--surface);
     overflow: hidden;
+}
+
+.lb-prob-section + .lb-prob-section {
+    border-top: 1px solid var(--border);
 }
 
 .lb-prob-section > summary {
@@ -3809,8 +4037,8 @@ textarea.invalid {
     cursor: pointer;
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    padding: 0.7rem 0.9rem;
+    gap: 0.7rem;
+    padding: 0.8rem 0.4rem;
     font-family: var(--sans);
     user-select: none;
     transition: background 0.12s;
@@ -3837,7 +4065,7 @@ textarea.invalid {
 }
 
 .lb-prob-section > summary:hover {
-    background: var(--surface2);
+    background: var(--panel);
 }
 
 .lb-prob-section > summary:focus-visible {
@@ -3846,9 +4074,11 @@ textarea.invalid {
 }
 
 .lb-sec-name {
-    font-weight: 600;
-    font-size: 0.95rem;
-    color: var(--text);
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 1.25rem;
+    line-height: 1.2;
+    color: var(--navy);
     /* Allow the name to shrink and ellipsize on narrow screens instead of
        shoving the record counts off the row. */
     min-width: 0;
@@ -3864,22 +4094,21 @@ textarea.invalid {
     display: flex;
     align-items: center;
     gap: 0.6rem;
-    font-size: 0.82rem;
+    font-size: 0.86rem;
     color: var(--muted);
 }
 
 .lb-sec-best {
-    color: var(--star);
+    color: var(--text);
     font-variant-numeric: tabular-nums;
 }
 
-/* The table sits flush inside the section: drop its own rounded outer border
-   (the section already provides one) and keep only a top rule under the summary
-   so it doesn't read as a box-in-a-box. */
+/* The table sits flush inside the section, which already supplies the rules
+   around it: keep only a light rule under the summary. */
 .lb-prob-section > .tw {
     border: none;
+    margin-bottom: 0.6rem;
     border-top: 1px solid var(--border);
-    border-radius: 0;
 }
 
 /* =========================================================================
@@ -3895,11 +4124,9 @@ textarea.invalid {
 }
 
 .lb-pdg-title {
-    font-family: var(--mono);
-    font-size: 0.72rem;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-size: 0.86rem;
+    font-weight: 500;
+    color: var(--text);
     margin-bottom: 0.8rem;
 }
 
@@ -3910,10 +4137,9 @@ textarea.invalid {
 }
 
 .lb-pdg-card {
-    border: 1px solid var(--border);
     border-radius: var(--r);
     padding: 0.75rem 0.9rem;
-    background: var(--surface);
+    background: var(--panel);
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
@@ -3934,20 +4160,20 @@ textarea.invalid {
 
 .lb-pdg-label {
     font-family: var(--sans);
-    font-size: 0.72rem;
-    font-weight: 600;
+    font-size: 0.8rem;
+    font-weight: 500;
     color: var(--text);
 }
 
 .lb-pdg-value {
-    font-family: var(--mono);
-    font-size: 1rem;
+    font-size: 1.1rem;
+    font-weight: 500;
     color: var(--text);
     margin-top: 0.15rem;
 }
 
 .lb-pdg-holder {
-    font-size: 0.79rem;
+    font-size: 0.84rem;
     color: var(--muted);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3959,7 +4185,7 @@ textarea.invalid {
 }
 
 .lb-pdg-date {
-    font-size: 0.72rem;
+    font-size: 0.78rem;
     color: var(--faint);
 }
 
@@ -3979,11 +4205,11 @@ textarea.invalid {
 }
 
 .gsearch-input {
-    font-family: var(--mono);
-    font-size: 0.72rem;
-    padding: 0.22rem 0.55rem;
+    font-family: var(--sans);
+    font-size: 0.82rem;
+    padding: 0.26rem 0.55rem;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--r);
     background: var(--bg);
     color: var(--text);
     width: 9rem;
@@ -4009,13 +4235,13 @@ textarea.invalid {
     overflow-y: auto;
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: var(--rl);
-    box-shadow: 0 6px 16px rgba(0,0,0,.12);
+    border-radius: var(--r);
+    box-shadow: var(--shadow);
     list-style: none;
     margin: 0;
     padding: 0.3rem 0;
     z-index: 300;
-    font-size: 0.8rem;
+    font-size: 0.86rem;
 }
 
 .gsearch-item {
@@ -4035,8 +4261,7 @@ textarea.invalid {
 }
 
 .gsearch-kind {
-    font-family: var(--mono);
-    font-size: 0.65rem;
+    font-size: 0.74rem;
     color: var(--faint);
     flex-shrink: 0;
     min-width: 3.5rem;
@@ -4052,26 +4277,226 @@ textarea.invalid {
 .gsearch-item.gsearch-instance .gsearch-kind { color: var(--muted); }
 
 /* ============================================================
-   Scatter plot legend hint
+   Instances page: map card, problem chips, picked point, table cells
    ============================================================ */
 
-.mip-legend-hint {
-    font-size: 0.72rem;
-    color: var(--faint);
-    font-family: var(--mono);
-    padding: 0.15rem 0.25rem 0.4rem;
-    margin-top: -0.25rem;
+.imap-card {
+    margin-bottom: 1.6rem;
 }
+
+.imap-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.8rem;
+}
+
+.imap-head h2 {
+    font-size: 1.2rem;
+    line-height: 1.2;
+}
+
+.imap-head p {
+    margin-top: 0.3rem;
+    color: var(--muted);
+    font-size: 0.84rem;
+    max-width: 66ch;
+    line-height: 1.5;
+}
+
+/* Ten problem chips; one is the problem filter when pressed. */
+.imap-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-bottom: 0.7rem;
+}
+
+.imap-chip {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex: none;
+    padding: 0.28rem 0.6rem;
+    border: 0;
+    border-radius: var(--r);
+    background: var(--fill);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s, opacity 0.12s;
+}
+
+.imap-chip:hover {
+    background: var(--border);
+}
+
+.imap-chip.on {
+    background: var(--navy);
+    color: var(--bg);
+}
+
+.imap-chip.off {
+    opacity: 0.55;
+}
+
+.imap-chip:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.imap-chip-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    flex: none;
+}
+
+/* The point picked by a tap, under the map, with a link to open it. */
+.imap-picked {
+    margin-top: 0.8rem;
+    padding: 0.7rem 0.85rem;
+    border-radius: var(--r);
+    background: var(--panel);
+}
+
+.imap-picked[hidden],
+.mip-tooltip[hidden] {
+    display: none;
+}
+
+.imap-picked-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    margin-bottom: 0.4rem;
+}
+
+.imap-picked .mip-tooltip-title {
+    font-size: 0.86rem;
+    margin: 0;
+}
+
+.imap-picked .mip-tooltip-row {
+    font-size: 0.84rem;
+    padding: 0.1rem 0;
+}
+
+/* The fold-away button only exists on a phone (see below). */
+.imap-toggle {
+    display: none;
+}
+
+/* Quantum reach in the instance table: a dot when a quantum submission
+   matched the best value, a ring when it only found a feasible one. */
+.q-reach {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+}
+
+.q-reach-part {
+    color: var(--muted);
+}
+
+.q-dot {
+    background: var(--cat-quantum-hw);
+}
+
+.q-dot.q-ring {
+    background: none;
+    box-shadow: inset 0 0 0 1.6px var(--cat-quantum-hw);
+}
+
+@media (max-width: 640px) {
+    /* The table comes first: the map waits behind its button. */
+    .imap-toggle {
+        display: inline-flex;
+    }
+
+    .imap-card:not(.is-open) {
+        padding: 0;
+        border: 0;
+        background: none;
+        margin-bottom: 1rem;
+    }
+
+    .imap-card:not(.is-open) .imap-body {
+        display: none;
+    }
+
+    .imap-card.is-open .imap-toggle {
+        margin-bottom: 0.9rem;
+    }
+
+    .imap-head {
+        flex-direction: column;
+        gap: 0.6rem;
+    }
+
+    /* One row of chips that scrolls sideways instead of fifteen lines. */
+    .imap-legend {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        margin-left: -0.2rem;
+        margin-right: -0.2rem;
+        padding: 0.1rem 0.2rem 0.4rem;
+        scrollbar-width: thin;
+    }
+
+    .imap-chip {
+        padding: 0.5rem 0.7rem;
+    }
+
+    /* Filter bar: search and problem class on their own lines, the two short
+       selects side by side, then the count and the download. */
+    #i-filters {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
+    }
+
+    #i-filters > #i-search,
+    #i-filters > #i-prob {
+        grid-column: 1 / -1;
+    }
+
+    #i-filters > select,
+    #i-filters > input {
+        width: 100%;
+        min-width: 0;
+    }
+
+    #i-filters > .fi-count {
+        margin-left: 0;
+        align-self: center;
+    }
+
+    #i-filters > #i-download {
+        justify-self: end;
+    }
+
+    /* The problem's number is enough in a narrow table; the name is one tap away. */
+    .pb-name {
+        display: none;
+    }
+}
+
 
 /* ============================================================
    Leaderboard filter reset notice
    ============================================================ */
 
 .lb-filter-notice {
-    font-size: 0.78rem;
+    font-size: 0.84rem;
     color: var(--amber);
     background: var(--amber-l);
-    border: 1px solid var(--amber);
     border-radius: var(--r);
     padding: 0.4rem 0.8rem;
     margin-bottom: 0.75rem;
@@ -4097,11 +4522,10 @@ textarea.invalid {
     justify-content: space-between;
     gap: 1rem;
     background: var(--blue-l);
-    border: 1px solid var(--blue);
     color: var(--blue);
     border-radius: var(--r);
     padding: 0.55rem 0.9rem;
-    font-size: 0.82rem;
+    font-size: 0.86rem;
     margin-bottom: 1.25rem;
 }
 
@@ -4118,26 +4542,114 @@ textarea.invalid {
 }
 
 /* ============================================================
-   Expandable remarks in submission tables
+   Instance page: submissions table
+   Eight short columns that fit the page without side-scrolling. Long cells
+   clamp to two lines; a row's reference and remarks open under its approach
+   through the toggle in the last column.
    ============================================================ */
 
-.remarks-short {
-    cursor: pointer;
+.sub-table td {
+    vertical-align: top;
 }
 
-.remarks-toggle {
-    background: none;
+/* Submitter cells hold a short citation ("Liu et al."), so they never wrap. */
+td.sub-who {
+    white-space: nowrap;
+}
+
+.sub-table .sub-who {
+    width: 17%;
+    min-width: 9rem;
+}
+
+.sub-table .sub-how {
+    width: 32%;
+    min-width: 12rem;
+}
+
+.sub-table .sub-type {
+    white-space: nowrap;
+}
+
+.sub-clamp {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.sub-table tr.is-open .sub-clamp {
+    display: block;
+    overflow: visible;
+}
+
+.sub-notes {
+    margin: 0.6rem 0 0.2rem;
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.3rem 0.8rem;
+    font-size: 0.84rem;
+    line-height: 1.45;
+}
+
+.sub-notes[hidden] {
+    display: none;
+}
+
+.sub-notes dt {
+    color: var(--muted);
+}
+
+.sub-notes dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.sub-table .sub-toggle-col {
+    width: 2.4rem;
+    padding-left: 0;
+    text-align: right;
+}
+
+.sub-toggle {
+    display: inline-grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    padding: 0;
     border: none;
+    border-radius: var(--r);
+    background: none;
+    color: var(--muted);
     cursor: pointer;
-    color: var(--accent);
-    font-size: 0.8rem;
-    padding: 0 0.2rem;
-    line-height: 1;
-    vertical-align: middle;
+    transition: background 0.12s, color 0.12s;
 }
 
-.remarks-toggle:hover {
-    color: var(--accent-d);
+/* A drawn chevron: points down when closed, up when open. */
+.sub-toggle::before {
+    content: "";
+    width: 0.42rem;
+    height: 0.42rem;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: translateY(-25%) rotate(45deg);
+    transition: transform 0.15s;
+}
+
+.sub-toggle[aria-expanded="true"]::before {
+    transform: translateY(25%) rotate(-135deg);
+}
+
+.sub-toggle:hover {
+    background: var(--fill);
+    color: var(--navy);
+}
+
+.sub-toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
 }
 
 /* ============================================================
@@ -4148,11 +4660,11 @@ textarea.invalid {
     margin-top: 0.65rem;
     padding: 0.55rem 0.8rem;
     background: var(--amber-l);
-    border-left: 3px solid var(--amber);
-    border-radius: 0 var(--r) var(--r) 0;
-    font-size: 0.8rem;
+    border-radius: var(--r);
+    font-size: 0.86rem;
     color: var(--text);
     line-height: 1.55;
+    max-width: 46rem;
 }
 
 /* ============================================================
@@ -4177,10 +4689,66 @@ textarea.invalid {
     }
 }
 
-/* Leaderboard attribution symbols (✓ proven optimal, ✓ᵇ by a bound alone). */
-.lb-sym { font-weight: 600; white-space: nowrap; margin-right: .3em; }
+/* A quiet tag after a name in a record cell ("by bound"). */
+.rec-tag {
+    margin-left: 0.5em;
+    font-size: 0.78rem;
+    font-weight: 400;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+/* The instance table's "Record" column: one drawn icon per credit, in the ink
+   colour, each kind in its own slot (an empty .rec-ico holds the place). A
+   solid seal is a proof; the hollow one is a proof by a reported bound alone. */
+.sub-table .sub-rec-col {
+    width: 4.6rem;
+    white-space: nowrap;
+}
+
+.rec-icons {
+    display: inline-flex;
+    gap: 0.3rem;
+    vertical-align: middle;
+}
+
+.rec-ico {
+    display: inline-block;
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    vertical-align: -0.18em;
+    -webkit-mask: var(--rec-icon) center / contain no-repeat;
+    mask: var(--rec-icon) center / contain no-repeat;
+}
+
+/* The seal after a name ("proved by X, by a bound alone"). */
+.rec-after {
+    margin-left: 0.4em;
+}
+
+.rec-found,
+.rec-fast,
+.rec-proved,
+.rec-bound {
+    background: var(--navy);
+}
+
+.rec-found { --rec-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.6l2.83 5.9 6.47.87-4.72 4.5 1.17 6.43L12 17.2l-5.75 3.1 1.17-6.43-4.72-4.5 6.47-.87z'/%3E%3C/svg%3E"); }
+.rec-fast { --rec-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13.5 2 4.5 13.6h5.6L8.9 22l9.6-12.2h-5.9z'/%3E%3C/svg%3E"); }
+.rec-proved { --rec-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.7 6.3 1.5 1.4-7.4 7.6-4.5-4.4 1.4-1.5 3.1 3z'/%3E%3C/svg%3E"); }
+.rec-bound { --rec-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='none' stroke='%23000' stroke-width='2'/%3E%3Cpath d='M7.6 12.2l3.2 3.1 5.7-5.9' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+
 /* Attribution table: one line per record (the wrapper scrolls horizontally). */
 .lb-attr td { white-space: nowrap; }
 .lb-attr th, .lb-attr td { padding-left: .55rem; padding-right: .55rem; }
-.lb-pdot { display: inline-flex; align-items: center; margin-right: .4em; }
-.lb-sym-ok { color: var(--pill-ok-fg); }
+/* A fixed slot for the paradigm dot, empty for a reference solution. */
+.lb-pdot { display: inline-flex; align-items: center; width: 8px; margin-right: .45em; }
+
+/* Explanatory note under a table (its inline margin is set by the renderers). */
+.table-legend {
+    max-width: 62em;
+    padding-top: 0.5rem;
+    font-size: 0.86rem;
+    line-height: 1.55;
+}

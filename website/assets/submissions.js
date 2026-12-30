@@ -18,6 +18,9 @@ const {
     submissionMethod: qSubmissionMethod,
     showError: qShowError,
     populateProblemFilter: qPopulateProblemFilter,
+    submitterHtml: qSubmitterHtml,
+    instanceCount: qInstanceCount,
+    affiliationHtml: qAffiliationHtml,
 } = window.QOBLIB;
 
 let allGroups = [];
@@ -64,7 +67,7 @@ function formatProblemLabel(problem) {
 }
 
 function renderStats(groups) {
-    const totalInstances = groups.reduce((sum, group) => sum + (group.instances || []).length, 0);
+    const totalInstances = groups.reduce((sum, group) => sum + qInstanceCount(group), 0);
     const problems = new Set(groups.map((group) => group.problem_id)).size;
     const authors = new Set(groups.map((group) => group.profile?.submitter || "").filter(Boolean)).size;
     const setStat = (id, value) => {
@@ -132,10 +135,10 @@ function renderSubmissions() {
     body.innerHTML = filtered
         .map((group) => {
             const problem = problemIndex.get(group.problem_id);
-            const submitter = group.profile?.submitter || "-";
-            const affiliation = group.profile?.affiliation || "-";
+            const submitter = qSubmitterHtml(group.profile?.submitter);
+            const affiliation = qAffiliationHtml(group.profile?.affiliation);
             const date = qFmtDate(qSubmissionDate(group));
-            const instanceCount = (group.instances || []).length;
+            const instanceCount = qInstanceCount(group);
             // The package name already carries the date + author; surface just the
             // method here and link it to the package's detail page.
             return `
@@ -143,8 +146,8 @@ function renderSubmissions() {
                     <td><a class="rlink" href="${qSubmissionUrl(group.problem_id, group.id)}" title="${qEsc(group.id)}">${qEsc(qSubmissionMethod(group))}</a></td>
                     <td><a class="badge b-type" href="${qProblemUrl(group.problem_id)}">${qEsc(formatProblemLabel(problem))}</a></td>
                     <td>${qCatBadge(groupCategory(group))}</td>
-                    <td>${qEsc(submitter)}</td>
-                    <td>${qEsc(affiliation)}</td>
+                    <td class="sub-who">${submitter}</td>
+                    <td>${affiliation}</td>
                     <td class="mono">${qEsc(date)}</td>
                     <td class="num">${instanceCount.toLocaleString()}</td>
                 </tr>`;
@@ -198,7 +201,7 @@ function downloadSubmissionsCsv() {
             profile.submitter || "",
             profile.affiliation || "",
             date ? qFmtDate(date) : "",
-            (group.instances || []).length,
+            qInstanceCount(group),
             (group.source_files || []).length,
             profile.workflow || "",
             profile.algorithm_type || "",

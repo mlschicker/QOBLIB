@@ -38,8 +38,9 @@ from site_builder.solutions import load_reference_map  # noqa: E402
 INST = "network05"
 
 
-def _write_summary(inst_dir: Path, inst: str, date: str, value: int, proven: bool,
-                   tts: float | None = None, bound: int | None = None) -> None:
+def _write_summary(inst_dir: Path, inst: str, date: str, value: int | None, proven: bool,
+                   tts: float | None = None, bound: int | None = None,
+                   feasible_runs: str = "5") -> None:
     row = {col: "N/A" for col in REQUIRED_COLUMNS}
     if bound is None and proven:
         bound = value
@@ -47,11 +48,11 @@ def _write_summary(inst_dir: Path, inst: str, date: str, value: int, proven: boo
         "Problem": inst,
         "Submitter": "Jane Doe",
         "Date": date,
-        "Best Objective Value": str(value),
+        "Best Objective Value": "N/A" if value is None else str(value),
         "Optimality Bound": "N/A" if bound is None else str(bound),
         "Time to Solution": "N/A" if tts is None else str(tts),
         "# Runs": "5",
-        "# Feasible Runs": "5",
+        "# Feasible Runs": feasible_runs,
     })
     with (inst_dir / f"{inst}_summary.csv").open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=REQUIRED_COLUMNS)
@@ -324,6 +325,102 @@ class BirkhoffTests(_TempRoot):
         self.assertEqual(self.repo.record(self.INST)["source"], "20260201_Exact_Doe")
         # Regression: every run used to copy the same file again.
         self.assertStable(self.repo)
+
+
+class _MarketSplit(_Problem):
+    """01-marketsplit: pure feasibility, solutions are plain 0/1 vectors."""
+
+    INST = "ms_03_050_002"
+
+    def __init__(self, root: Path) -> None:
+        super().__init__(root, "01-marketsplit")
+
+    def reference(self) -> None:
+        (self.problem / "solutions" / f"{self.INST}.opt.sol").write_text("1 0 1\n", encoding="utf-8")
+
+    def submission(self, name: str, date: str, feasible_runs: str = "5", value: int | None = None,
+                   tts: float | None = None, solution: bool = True) -> None:
+        inst_dir = self.problem / "submissions" / name / self.INST
+        inst_dir.mkdir(parents=True)
+        _write_summary(inst_dir, self.INST, date, value, proven=False, tts=tts,
+                       feasible_runs=feasible_runs)
+        if solution:
+            (inst_dir / f"{self.INST}_solution.sol").write_text("1 0 1\n", encoding="utf-8")
+
+
+class FeasibilityTests(_TempRoot):
+    """A feasibility problem has no value to compare: the first submission that
+    provides a solution found the instance, and that solution is the proof."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.repo = _MarketSplit(self.root)
+        self.inst = self.repo.INST
+
+    def test_earliest_submission_with_a_solution_is_credited(self) -> None:
+        """Regression: every instance used to be credited to ``reference``."""
+        self.repo.reference()
+        self.repo.submission("20250715_Lattice_Roe", "2025-07-15")
+        self.repo.submission("20241222_Abs2_Doe", "2024-12-22", value=0)
+        self.repo.run()
+        rec = self.repo.record(self.inst)
+        self.assertEqual(
+            {k: rec[k] for k in ("value", "status", "source", "date")},
+            {"value": None, "status": "optimal", "source": "20241222_Abs2_Doe", "date": "2024-12-22"},
+        )
+        # The solution is its own proof, and there is no bound to report.
+        self.assertEqual((rec["proved_by"], rec["proof"]), ("20241222_Abs2_Doe", "solution"))
+        self.assertEqual((rec["bound"], rec["bound_source"]), (None, ""))
+        # The reference file is left as it is.
+        self.assertEqual(self.repo.files(self.inst), [f"{self.inst}.opt.sol"])
+        self.assertStable(self.repo)
+
+    def test_infeasible_unstated_and_file_less_rows_earn_nothing(self) -> None:
+        self.repo.reference()
+        self.repo.submission("20241201_Zero_Doe", "2024-12-01", feasible_runs="0", value=-7)
+        self.repo.submission("20241202_Blank_Doe", "2024-12-02", feasible_runs="N/A", value=0)
+        self.repo.submission("20241203_NoFile_Doe", "2024-12-03", solution=False)
+        self.repo.submission("20250715_Lattice_Roe", "2025-07-15")
+        self.repo.run()
+        self.assertEqual(self.repo.record(self.inst)["source"], "20250715_Lattice_Roe")
+
+    def test_reference_alone_keeps_both_credits(self) -> None:
+        self.repo.reference()
+        self.repo.submission("20241203_NoFile_Doe", "2024-12-03", solution=False)
+        self.repo.run()
+        rec = self.repo.record(self.inst)
+        self.assertEqual((rec["source"], rec["date"]), ("reference", ""))
+        self.assertEqual((rec["proved_by"], rec["proof"]), ("reference", ""))
+        self.assertStable(self.repo)
+
+    def test_later_reported_time_to_solution_counts_as_faster(self) -> None:
+        self.repo.reference()
+        self.repo.submission("20241222_Abs2_Doe", "2024-12-22", tts=2.0)
+        self.repo.submission("20250101_Slow_Roe", "2025-01-01", tts=5.0)
+        self.repo.submission("20250201_Fast_Poe", "2025-02-01", tts=0.5)
+        self.repo.run()
+        self.assertEqual(self.repo.record(self.inst)["faster"], ["20250201_Fast_Poe"])
+
+    def test_first_solution_of_an_open_instance_is_copied_once(self) -> None:
+        self.repo.submission("20250715_Lattice_Roe", "2025-07-15")
+        changed, changes = self.repo.run()
+        self.assertTrue(changed)
+        self.assertEqual(sum(f"{self.inst}.opt.sol" in c and "-> feasible" in c for c in changes), 1)
+        self.assertEqual(self.repo.files(self.inst), [f"{self.inst}.opt.sol"])
+        self.assertEqual(self.repo.record(self.inst)["source"], "20250715_Lattice_Roe")
+        self.assertStable(self.repo)
+
+    def test_readme_explains_the_rule(self) -> None:
+        self.repo.reference()
+        self.repo.submission("20250715_Lattice_Roe", "2025-07-15")
+        self.repo.run()
+        readme = (self.repo.problem / "solutions" / "README.md").read_text(encoding="utf-8")
+        self.assertIn("A solution is its own proof", readme)
+        self.assertIn(
+            f"| {self.inst} | feasible | optimal | [20250715_Lattice_Roe](../submissions/20250715_Lattice_Roe)"
+            " | 2025-07-15 | — | [20250715_Lattice_Roe](../submissions/20250715_Lattice_Roe) | — |",
+            readme,
+        )
 
 
 class RecordsTableTests(unittest.TestCase):

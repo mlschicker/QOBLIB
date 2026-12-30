@@ -13,13 +13,13 @@
     <meta name="theme-color" content="#14191b" media="(prefers-color-scheme: dark)" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Source+Serif+4:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,700;1,400&family=Fira+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Fira+Mono:wght@400;500&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="assets/styles.css" />
 </head>
 <body data-nav="home">
     <nav>
         <div class="nav-inner">
-            <a class="logo" href="index.html"><em>Q</em>OBLIB</a>
+            <a class="logo" href="index.html">QOBLIB</a>
             <div class="nav-links">
                 <a class="nl" data-nav="home" href="index.html">Home</a>
                 <a class="nl" data-nav="problems" href="problems.html">Problems</a>
@@ -30,57 +30,112 @@
                 <a class="nl" data-nav="participate" href="participate.html">How it works</a>
                 <a class="nl" data-nav="committee" href="committee.html">Committee</a>
             </div>
-            <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">☾</button>
-            <a class="nav-gh" href="https://github.com/ZIB-AOPT/QOBLIB" target="_blank" rel="noopener">GitHub ↗</a>
+            <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode"></button>
+            <a class="nav-gh" href="https://github.com/ZIB-AOPT/QOBLIB" target="_blank" rel="noopener">GitHub</a>
         </div>
     </nav>
 
     <main class="page" id="main-content">
         <section class="hero">
-            <div class="hero-eyebrow">Benchmark Library — The Intractable Decathlon</div>
-            <h1>Quantum Optimization<br /><em>Benchmarking Library</em></h1>
-            <p class="hero-desc">
-                A curated suite of ten challenging optimization problem classes, designed to enable fair,
-                reproducible, and meaningful benchmarks for quantum and classical optimization methods alike.
-            </p>
-            <div class="hero-actions">
-                <a class="btn btn-navy" href="problems.html">Browse Problems</a>
-                <a class="btn btn-ghost" href="https://www.nature.com/articles/s43588-026-00991-1" target="_blank" rel="noopener">Nat. Comput. Sci. Paper ↗</a>
-                <a class="btn btn-ghost" href="https://arxiv.org/abs/2504.03832" target="_blank" rel="noopener">arXiv Paper ↗</a>
+            <div class="hero-text">
+                <h1>Quantum Optimization Benchmarking Library</h1>
+                <p class="hero-sub">The intractable decathlon</p>
+                <p class="hero-desc">
+                    Ten classes of hard optimization problems,
+                    <span class="hero-fact" id="s-inst">0</span> instances in all, chosen so that
+                    quantum and classical methods can be compared fairly and reproducibly. So far
+                    <span class="hero-fact" id="s-solved">0</span> instances are solved to proven
+                    optimality, and <span class="hero-fact" id="s-subs">0</span> submitted results
+                    track progress on the rest.
+                </p>
+                <div class="hero-actions">
+                    <a class="btn btn-navy" href="problems.html">Browse the problems</a>
+                    <a class="btn btn-ghost" href="leaderboard.html">See the leaderboard</a>
+                </div>
+                <p class="hero-cite">
+                    To cite the library: T. Koch, D. E. Bernal Neira, Y. Chen, et al.,
+                    <cite>The Quantum Optimization Benchmarking Library</cite>,
+                    Nature Computational Science 6, 653–671 (2026),
+                    <a href="https://www.nature.com/articles/s43588-026-00991-1" target="_blank" rel="noopener">doi:10.1038/s43588-026-00991-1</a>.
+                    Preprint: <a href="https://arxiv.org/abs/2504.03832" target="_blank" rel="noopener">arXiv:2504.03832</a>.
+                </p>
+            </div>
+
+            <!-- The decathlon: one row per problem class, with the share of its
+                 instances each paradigm has solved. Rows are the shared problem
+                 cards (common.js problemCard / overview_pages._problem_card),
+                 laid out as a results table by the .board rules in styles.css. -->
+            <div class="board" aria-label="Progress on the ten problem classes">
+                <div class="board-head" aria-hidden="true">
+                    <span class="board-h-name">Problem class</span>
+                    <span>Classical</span>
+                    <span>Quantum</span>
+                </div>
+                <div class="pgrid" id="pgrid">
+                    <div class="loading">Loading problem data</div>
+                </div>
+                <div class="bar-legend">
+                    <div class="legend-row">
+                        <span class="legend-label">Classical</span>
+                        <span class="legend-item" title="Optimal: the proven optimal objective value has been reached. This includes a heuristic that attains the optimal value without proving optimality itself — e.g., when the optimum was already proven by a different method."><span class="swatch" style="background:var(--bar-solved-classical)"></span>Solved (optimal)</span>
+                        <span class="legend-item" title="A solution matching the best-known objective value is known, but it is not proven to be optimal."><span class="swatch" style="background:var(--bar-best-known-classical)"></span>Matches best-known</span>
+                        <span class="legend-item" title="No solution reaching the best-known value yet — either no feasible solution is known, or only worse ones."><span class="swatch" style="background:var(--bar-open-classical)"></span>Open</span>
+                    </div>
+                    <div class="legend-row">
+                        <span class="legend-label">Quantum</span>
+                        <span class="legend-item" title="Optimal: the proven optimal objective value has been reached. This includes a heuristic that attains the optimal value without proving optimality itself — e.g., when the optimum was already proven by a different method."><span class="swatch" style="background:var(--bar-solved-quantum)"></span>Solved (optimal)</span>
+                        <span class="legend-item" title="A solution matching the best-known objective value is known, but it is not proven to be optimal."><span class="swatch" style="background:var(--bar-best-known-quantum)"></span>Matches best-known</span>
+                        <span class="legend-item" title="No solution reaching the best-known value yet — either no feasible solution is known, or only worse ones."><span class="swatch" style="background:var(--bar-open-quantum)"></span>Open</span>
+                    </div>
+                </div>
+                <p class="board-cap">
+                    Share of each class’s instances that classical and quantum methods have
+                    solved so far.
+                </p>
             </div>
         </section>
 
-        <hr class="section-divider" />
-
-        <section class="stats-bar">
-            <div class="stat">
-                <div class="stat-num">10</div>
-                <div class="stat-lbl">Problem Classes</div>
+        <section>
+            <div class="sh">
+                <h2 class="sh-title">Complexity landscape</h2>
             </div>
-            <div class="stat">
-                <div class="stat-num loading-val" id="s-inst">0</div>
-                <div class="stat-lbl">Total Instances</div>
-            </div>
-            <div class="stat">
-                <div class="stat-num loading-val" id="s-solved">0</div>
-                <div class="stat-lbl">Optimally Solved (any)</div>
-            </div>
-            <div class="stat">
-                <div class="stat-num loading-val" id="s-subs">0</div>
-                <div class="stat-lbl">Submissions</div>
+            <div class="landscape-grid">
+                <div class="plot-card landscape-card" id="landscape-mip"><div class="loading">Loading landscape</div></div>
+                <div class="plot-card landscape-card" id="landscape-qubo"><div class="loading">Loading landscape</div></div>
             </div>
         </section>
 
-        <hr class="section-divider" />
+        <!-- Progress plots: pre-rendered by misc/ci/site_builder/progress.py -->
+        <section>
+            <div class="sh">
+                <h2 class="sh-title">Progress</h2>
+            </div>
+            <div class="prog-grid">
+                <section class="tw chart-card">
+                    <div class="chart-head">
+                        <div>
+                            <h3>Best-known values matched over time</h3>
+                            <p>Instances on which each paradigm has reached today's best-known objective value, by submission date. The classical line starts at the instances the reference solutions already settle.</p>
+                        </div>
+                    </div>
+                    <div id="progress-timeline"><div class="loading">Loading plot</div></div>
+                </section>
+                <section class="tw chart-card">
+                    <div class="chart-head">
+                        <div>
+                            <h3>Quantum frontier</h3>
+                            <p>The largest instance of each problem class on which each paradigm has reached the best-known value, by number of variables.</p>
+                        </div>
+                    </div>
+                    <div id="progress-frontier"><div class="loading">Loading plot</div></div>
+                </section>
+            </div>
+        </section>
 
         <!-- Affiliations ticker — populated from submission_groups.json by index.js -->
         <section aria-label="Contributing organizations">
-            <div class="affil-header">
-                <span class="sh-title">Contributing Organizations</span>
-                <span class="affil-count-display">
-                    <span class="affil-count-num" id="affil-count">—</span>
-                    <span class="affil-count-lbl">organizations</span>
-                </span>
+            <div class="sh">
+                <h2 class="sh-title"><span id="affil-count">—</span> contributing organizations</h2>
             </div>
             <div class="affil-rows" aria-hidden="true">
                 <div class="affil-track-wrap">
@@ -97,12 +152,9 @@
             <ul class="sr-only" id="affil-list"></ul>
         </section>
 
-        <hr class="section-divider" />
-
         <section class="callout">
             <div>
-                <div class="hero-eyebrow">Contribute results</div>
-                <h2>Submit a solution</h2>
+                <h2>Submit a result</h2>
                 <p>
                     Have a better bound, a new feasible solution, a quantum run, or a useful negative result?
                     QOBLIB accepts benchmark submissions by pull request using the canonical summary CSV template.
@@ -110,46 +162,8 @@
             </div>
             <div class="callout-actions">
                 <a class="btn btn-navy" href="submit.html">Build a submission</a>
-                <a class="btn btn-ghost" href="https://github.com/ZIB-AOPT/QOBLIB/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Submission guide ↗</a>
-                <a class="btn btn-ghost" href="https://github.com/ZIB-AOPT/QOBLIB/blob/main/misc/submission_template.csv" target="_blank" rel="noopener">CSV template ↗</a>
-            </div>
-        </section>
-
-        <hr class="section-divider" />
-
-        <section>
-            <div class="sh">
-                <span class="sh-title">Complexity Landscape</span>
-            </div>
-            <div class="landscape-grid">
-                <div class="plot-card landscape-card" id="landscape-mip"><div class="loading">Loading landscape</div></div>
-                <div class="plot-card landscape-card" id="landscape-qubo"><div class="loading">Loading landscape</div></div>
-            </div>
-        </section>
-
-        <hr class="section-divider" />
-
-        <section>
-            <div class="sh">
-                <span class="sh-title">Problem Classes</span>
-                <a class="sh-link" href="problems.html">View all problem classes →</a>
-            </div>
-            <div class="bar-legend">
-                <div class="legend-row">
-                    <span class="legend-label">Classical</span>
-                    <span class="legend-item" title="Optimal: the proven optimal objective value has been reached. This includes a heuristic that attains the optimal value without proving optimality itself — e.g., when the optimum was already proven by a different method."><span class="swatch" style="background:var(--bar-solved-classical)"></span>Solved (optimal)</span>
-                    <span class="legend-item" title="A solution matching the best-known objective value is known, but it is not proven to be optimal."><span class="swatch" style="background:var(--bar-best-known-classical)"></span>Matches best-known</span>
-                    <span class="legend-item" title="No solution reaching the best-known value yet — either no feasible solution is known, or only worse ones."><span class="swatch" style="background:var(--bar-open-classical)"></span>Open</span>
-                </div>
-                <div class="legend-row">
-                    <span class="legend-label">Quantum</span>
-                    <span class="legend-item" title="Optimal: the proven optimal objective value has been reached. This includes a heuristic that attains the optimal value without proving optimality itself — e.g., when the optimum was already proven by a different method."><span class="swatch" style="background:var(--bar-solved-quantum)"></span>Solved (optimal)</span>
-                    <span class="legend-item" title="A solution matching the best-known objective value is known, but it is not proven to be optimal."><span class="swatch" style="background:var(--bar-best-known-quantum)"></span>Matches best-known</span>
-                    <span class="legend-item" title="No solution reaching the best-known value yet — either no feasible solution is known, or only worse ones."><span class="swatch" style="background:var(--bar-open-quantum)"></span>Open</span>
-                </div>
-            </div>
-            <div class="pgrid" id="pgrid">
-                <div class="loading">Loading problem data</div>
+                <a class="btn btn-ghost" href="https://github.com/ZIB-AOPT/QOBLIB/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Submission guide</a>
+                <a class="btn btn-ghost" href="https://github.com/ZIB-AOPT/QOBLIB/blob/main/misc/submission_template.csv" target="_blank" rel="noopener">CSV template</a>
             </div>
         </section>
     </main>

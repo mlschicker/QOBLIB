@@ -51,6 +51,7 @@ from .metrics import build_mip_points
 from .overview_pages import render_overview_pages
 from .instances import _load_portfolio_manifest, collapse_portfolio_instances
 from .problem import build_problem
+from .progress import build_progress, snapshot_problem
 
 
 def _write_json(path: Path, payload) -> None:
@@ -79,6 +80,9 @@ def _index_problem_summary(data: dict) -> dict:
         "vars_min": data["vars_min"],
         "vars_max": data["vars_max"],
         "instance_count": data["instance_count"],
+        # Denominator of the classical/quantum progress bars: the instance count,
+        # except for Portfolio, whose bars count per-λ variants (see problem.py).
+        "progress_total": data["progress_total"],
         "solved_count": data["solved_count"],
         "solved_classical_count": data["solved_classical_count"],
         "classical_best_known_count": data["classical_best_known_count"],
@@ -106,6 +110,32 @@ INSTANCE_LIST_FIELDS = (
     "best_source_url", "best_source_label", "best_source_type", "raw_url", "metrics",
     "lambda_count",
 )
+
+# How far quantum submissions got on an instance, for the Instances list:
+# "matched" (reached the best value, proven or not) or "feasible" (a feasible
+# result, worse than the best). Absent when there is none.
+_QUANTUM_REACH = {"optimal": "matched", "best_known": "matched", "found": "feasible"}
+
+
+def _list_entry(inst: dict, quantum_by_name: dict, vars_by_name: dict) -> dict:
+    """One trimmed row of the Instances list: the INSTANCE_LIST_FIELDS plus the
+    two derived columns, ``vars`` (model size) and ``quantum`` (see
+    _QUANTUM_REACH). A portfolio base takes them from its per-lambda children:
+    it counts as matched only when every lambda was, and as feasible when any
+    lambda has a quantum result."""
+    entry = {k: inst[k] for k in INSTANCE_LIST_FIELDS if k in inst}
+    names = [c.get("name") for c in inst.get("lambdas") or []] or [inst.get("name")]
+    n_vars = inst.get("vars")
+    if n_vars is None:
+        n_vars = next((vars_by_name[n] for n in names if n in vars_by_name), None)
+    if n_vars is not None:
+        entry["vars"] = int(n_vars) if float(n_vars).is_integer() else n_vars
+    reach = [quantum_by_name.get(n) for n in names]
+    if reach and all(r == "matched" for r in reach):
+        entry["quantum"] = "matched"
+    elif any(reach):
+        entry["quantum"] = "feasible"
+    return entry
 
 # Per-instance fields the leaderboard aggregate reads. Trimmed per-λ list keyed by
 # instance name (portfolio keeps one champion row per λ; see _write_problem_chunks).
@@ -136,12 +166,21 @@ def _write_problem_chunks(problem_id: str, problem_dir: Path, data: dict, proble
 
     # Detailed submissions used by instance pages (popped off each instance).
     submissions_by_instance: dict[str, list[dict]] = {}
+    # Per-instance inputs of the Instances list's derived columns (_list_entry):
+    # the quantum reach, and a model size for instances whose name carries none
+    # (the linear model's variable count, else any model's).
+    quantum_by_name: dict[str, str] = {}
+    vars_by_name: dict[str, float] = {}
+    for point in sorted(mip_points, key=lambda pt: pt.get("model_kind") != "lp"):
+        vars_by_name.setdefault(point["name"], point["num_vars"])
     for inst in instances:
         # Internal-only flags used by the landscape scatter (already collected by
         # build_data before this point) — keep them out of the public instances.json.
         inst.pop("quantum_optimal", None)
         inst.pop("_classical_tier", None)
-        inst.pop("_quantum_tier", None)
+        reach = _QUANTUM_REACH.get(inst.pop("_quantum_tier", None))
+        if reach and inst.get("name"):
+            quantum_by_name[inst["name"]] = reach
         inst_name = inst.get("name")
         if not inst_name:
             continue
@@ -221,10 +260,7 @@ def _write_problem_chunks(problem_id: str, problem_dir: Path, data: dict, proble
         "id": problem_id,
         "name": data.get("name", problem_id),
         "columns": data.get("columns", []),
-        "instances": [
-            {k: inst[k] for k in INSTANCE_LIST_FIELDS if k in inst}
-            for inst in written_instances
-        ],
+        "instances": [_list_entry(inst, quantum_by_name, vars_by_name) for inst in written_instances],
         "points": mip_points,
     }
 
@@ -312,6 +348,7 @@ def build_data(out_dir: Path, built_at: str | None = None) -> dict:
     all_submissions: list[dict] = []
     index_problems: list[dict] = []
     landscape_inputs: list[dict] = []
+    progress_inputs: list[dict] = []
     instances_groups: list[dict] = []
     all_submission_groups: list[dict] = []
     instance_subs_by_problem: dict[str, dict] = {}
@@ -354,6 +391,13 @@ def build_data(out_dir: Path, built_at: str | None = None) -> dict:
                 for inst in data.get("instances", [])
             ],
         })
+        # Same for the home-page progress plots (timeline + quantum frontier):
+        # they need each instance's submissions and best value, per λ for
+        # portfolio, which fold into data sets via the manifest's budget rule.
+        progress_inputs.append(snapshot_problem(
+            problem_id, data,
+            portfolio_budget=_load_portfolio_manifest(problem_dir)[0] if problem_id == "06" else None,
+        ))
         submissions, instance_count, instances_group, submission_groups, subs_by_instance, charts, lb_instances = _write_problem_chunks(
             problem_id, problem_dir, data, problems_root
         )
@@ -378,6 +422,11 @@ def build_data(out_dir: Path, built_at: str | None = None) -> dict:
     landscape = build_landscape(landscape_inputs)
     _write_json(data_root / "landscape.json", landscape)
     print(f"→ {data_root / 'landscape.json'}")
+
+    # Likewise the home-page progress plots (see progress.py).
+    progress = build_progress(progress_inputs)
+    _write_json(data_root / "progress.json", progress)
+    print(f"→ {data_root / 'progress.json'}")
 
     # Aggregated leaderboard payload: a single self-contained file the page uses
     # to compute one champion record per instance, instead of fanning out to
@@ -444,6 +493,7 @@ def build_data(out_dir: Path, built_at: str | None = None) -> dict:
         "submission_groups": all_submission_groups,
         "instance_subs": instance_subs_by_problem,
         "landscape": landscape,
+        "progress": progress,
         "problem_details": problem_details,
     }
 

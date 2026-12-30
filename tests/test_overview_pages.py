@@ -155,12 +155,126 @@ class TestHelpers(unittest.TestCase):
         self.assertIn("solved-quantum", card)
         self.assertIn("50–500 vars", card)
 
+    def test_problem_card_bars_use_progress_total(self):
+        # Portfolio counts its bars per λ variant: 22 + 106 of 352 variants, not
+        # of the 44 data sets the badge reports (which overfilled the bar).
+        card = O._problem_card({
+            **PROBLEMS[0], "instance_count": 44, "progress_total": 352,
+            "solved_classical_count": 22, "classical_best_known_count": 106,
+        })
+        widths = dict(re.findall(r'pcard-bar-fill ([\w-]+)" style="width:([\d.]+)%', card))
+        self.assertAlmostEqual(float(widths["solved-classical"]), 6.25)
+        self.assertAlmostEqual(float(widths["best-known-classical"]), 100 * 106 / 352)
+        self.assertAlmostEqual(float(widths["open-classical"]), 100 * 224 / 352)
+        self.assertIn("44 inst.", card)
+
+    def test_problem_card_bars_fall_back_to_instance_count(self):
+        # PROBLEMS[0] predates progress_total: 2 of 4 instances solved classically.
+        card = O._problem_card(PROBLEMS[0])
+        self.assertIn('solved-classical" style="width:50.0%"', card)
+
+
+class TestFmtSec(unittest.TestCase):
+    """Runtimes in table cells always carry three decimals."""
+
+    def test_fixed_three_decimals(self):
+        self.assertEqual(O._fmt_sec(60), "60.000")
+        self.assertEqual(O._fmt_sec("0.0318"), "0.032")
+        self.assertEqual(O._fmt_sec(7200.0264), "7,200.026")
+        self.assertEqual(O._fmt_sec(0), "0.000")
+
+    def test_below_precision_and_missing(self):
+        self.assertEqual(O._fmt_sec(0.00011), "&lt;0.001")
+        self.assertEqual(O._fmt_sec(0.0005), "0.001")
+        self.assertEqual(O._fmt_sec("N/A"), "-")
+        self.assertEqual(O._fmt_sec(None), "-")
+
+
+class TestShortSubmitter(unittest.TestCase):
+    """Table cells cite long author lists like a paper would."""
+
+    def test_single_author_is_kept_in_full(self):
+        self.assertEqual(O.short_submitter("Alfred Wassermann"), "Alfred Wassermann")
+        self.assertEqual(O.short_submitter("Othmane El Yaakoubi"), "Othmane El Yaakoubi")
+        self.assertEqual(O.short_submitter("ParityQC Team"), "ParityQC Team")
+
+    def test_single_author_loses_the_affiliation_marker(self):
+        self.assertEqual(O.short_submitter("Jane Doe (ZIB)"), "Jane Doe")
+
+    def test_two_authors_are_both_named(self):
+        self.assertEqual(
+            O.short_submitter("George Pennington (1), Naeimeh Mohseni (2)"),
+            "Pennington & Mohseni",
+        )
+        self.assertEqual(O.short_submitter("Ada Lovelace and Alan Turing"), "Lovelace & Turing")
+
+    def test_three_or_more_become_et_al(self):
+        self.assertEqual(
+            O.short_submitter(
+                "Wenbo Liu (UCAS), Akang Wang (SRIBD/CUHKSZ), Dun Ma (UCAS), "
+                "Hongyi Jiang (CityUHK), Jianghua Wu (SRIBD), Wenguo Yang (UCAS)"
+            ),
+            "Liu et al.",
+        )
+        self.assertEqual(
+            O.short_submitter("Danel Arias [1], Manuel Martín Cordero [1], Daniel García [1]"),
+            "Arias et al.",
+        )
+        # A missing space after the comma is still a separator.
+        self.assertEqual(O.short_submitter("Vivek Dixit,Vaibhaw Kumar, Kentaro Ohno"), "Dixit et al.")
+
+    def test_surname_keeps_its_particle(self):
+        self.assertEqual(O.short_submitter("Jan van der Berg, A. One, B. Two"), "van der Berg et al.")
+
+    def test_empty(self):
+        self.assertEqual(O.short_submitter(""), "")
+        self.assertEqual(O.short_submitter(None), "")
+        self.assertEqual(O._submitter_html(None), "-")
+
+    def test_cell_keeps_the_full_line_on_hover(self):
+        self.assertEqual(O._submitter_html("Tim Bode"), "Tim Bode")
+        self.assertEqual(
+            O._submitter_html("A. One, B. Two, C. <Three>"),
+            '<span title="A. One, B. Two, C. &lt;Three&gt;">One et al.</span>',
+        )
+
+
+class TestShortAffiliation(unittest.TestCase):
+    """Affiliation cells name each organisation once."""
+
+    def test_repeats_collapse(self):
+        self.assertEqual(O.short_affiliation("IBM, IBM, IBM, IBM, Digital Woodside Energy"),
+                         "IBM, Digital Woodside Energy")
+        self.assertEqual(O.short_affiliation("JIJ, JIJ, JIJ"), "JIJ")
+
+    def test_gloss_and_numbering_are_dropped(self):
+        self.assertEqual(
+            O.short_affiliation("(1) The Hartree Centre STFC (United Kingdom), (2) E.ON Digital Technology GmbH (Germany)"),
+            "The Hartree Centre STFC, E.ON Digital Technology GmbH",
+        )
+        self.assertEqual(
+            O.short_affiliation("UCAS (University of X), CUHKSZ (The University of Y, Shenzhen)"),
+            "UCAS, CUHKSZ",
+        )
+
+    def test_corporate_suffix_stays_with_its_org(self):
+        self.assertEqual(O.short_affiliation("Qunova Computing, Inc."), "Qunova Computing, Inc.")
+
+    def test_plain_and_empty(self):
+        self.assertEqual(O.short_affiliation("Zuse Institute Berlin"), "Zuse Institute Berlin")
+        self.assertEqual(O.short_affiliation("(anonymous)"), "(anonymous)")
+        self.assertEqual(O.short_affiliation(""), "")
+        self.assertEqual(O._affiliation_html(None), "-")
+
+    def test_cell_keeps_the_full_line_on_hover(self):
+        self.assertEqual(O._affiliation_html("IBM"), "IBM")
+        self.assertEqual(O._affiliation_html("IBM, IBM"), '<span title="IBM, IBM">IBM</span>')
+
 
 class TestRenderProblems(unittest.TestCase):
-    def test_cards_and_jump_replace_loading(self):
+    def test_cards_replace_loading(self):
         out = O._render_problems(_shell("problems.html"), PROBLEMS)
         self.assertIn('class="pcard"', out)
-        self.assertIn('class="jump-chip"', out)
         self.assertIn("Maximum Independent Set", out)
         self.assertNotIn("Loading problem data", out)
 
@@ -172,23 +286,28 @@ class TestRenderIndex(unittest.TestCase):
         out = O._render_index(_shell("index.html"), PROBLEMS, INDEX, self.LANDSCAPE)
         self.assertIn('class="pcard"', out)
         self.assertNotIn('<div class="loading">Loading problem data</div>', out)
-        # Stat numbers pre-filled (not the placeholder "0").
+        # Counts in the hero sentence pre-filled (not the placeholder "0").
         import re
         self.assertEqual(re.search(r'id="s-inst"[^>]*>([^<]*)<', out).group(1), "6")
         self.assertEqual(re.search(r'id="s-subs"[^>]*>([^<]*)<', out).group(1), "9")
         # solved = 2 + 1
         self.assertEqual(re.search(r'id="s-solved"[^>]*>([^<]*)<', out).group(1), "3")
 
-    def test_loading_val_class_removed(self):
-        # The animated "..." pseudo-element must be gone (loading-val stripped).
-        out = O._render_index(_shell("index.html"), PROBLEMS, INDEX, self.LANDSCAPE)
-        self.assertNotIn("stat-num loading-val", out)
-
     def test_landscape_svgs_injected(self):
         out = O._render_index(_shell("index.html"), PROBLEMS, INDEX, self.LANDSCAPE)
         self.assertIn('<svg id="mip-scatter">', out)
         self.assertIn('<svg id="qubo-scatter">', out)
         self.assertNotIn("Loading landscape", out)
+
+    def test_progress_plots_injected(self):
+        progress = {"timeline": '<svg id="prog-timeline"></svg>', "frontier": '<svg id="prog-frontier"></svg>'}
+        out = O._render_index(_shell("index.html"), PROBLEMS, INDEX, self.LANDSCAPE, progress=progress)
+        self.assertIn('<svg id="prog-timeline">', out)
+        self.assertIn('<svg id="prog-frontier">', out)
+        self.assertNotIn("Loading plot", out)
+        # Without the payload the placeholders stay for index.js to fill.
+        out = O._render_index(_shell("index.html"), PROBLEMS, INDEX, self.LANDSCAPE)
+        self.assertEqual(out.count("Loading plot"), 2)
 
     def test_landscape_grid_stays_balanced(self):
         # Regression: the loading placeholder is a NESTED <div>, so a naive
@@ -257,7 +376,7 @@ class TestHeroFontPreload(unittest.TestCase):
         ) + self.LOCAL_LINK
         out = O._render_index(shell, PROBLEMS, INDEX, TestRenderIndex.LANDSCAPE)
         self.assertIn('rel="preload"', out)
-        self.assertIn("source-serif-4-400-normal-latin.woff2", out)
+        self.assertIn("stix-two-text-400-normal-latin.woff2", out)
 
 
 class TestAffiliationCounts(unittest.TestCase):
@@ -284,9 +403,10 @@ class TestRenderInstances(unittest.TestCase):
         self.assertIn("ms_03_050_002", out)
         self.assertIn("status-pill", out)
         self.assertIn('href="instance.html?problem=01&amp;name=ms_03_050_002"', out)
-        # Optimal best value is bold; the metrics column shows the column label.
+        # Optimal best value is bold; the instance's parameters are the tooltip
+        # of its size cell.
         self.assertIn("<strong>0</strong>", out)
-        self.assertIn("Constraints 3", out)
+        self.assertIn('<td class="num" title="Constraints 3">-</td>', re.sub(r"\s*(<[^>]+>)\s*", r"\1", out))
         self.assertNotIn("Loading instances", out)
         # Problem filter option injected.
         self.assertIn('<option value="01">01 Market Split</option>', out)
@@ -295,6 +415,32 @@ class TestRenderInstances(unittest.TestCase):
         out = O._render_instances(_shell("instances.html"), INSTANCES_GROUPS, PROBLEMS)
         # ms_03_050_002 sorts before ms_03_050_010 (numeric-aware).
         self.assertLess(out.index("ms_03_050_002"), out.index("ms_03_050_010"))
+
+    def test_default_order_is_problem_then_size(self):
+        groups = [
+            {"id": "02", "name": "B", "columns": [], "instances": [{"name": "b_small", "status": "open", "vars": 5}]},
+            {"id": "01", "name": "A", "columns": [], "instances": [
+                {"name": "a_unknown", "status": "open"},
+                {"name": "a_big", "status": "open", "vars": 90},
+                {"name": "a_small", "status": "open", "vars": 12},
+            ]},
+        ]
+        out = O._render_instances(_shell("instances.html"), groups, PROBLEMS)
+        order = [out.index(f"name={n}") for n in ("a_small", "a_big", "a_unknown", "b_small")]
+        self.assertEqual(order, sorted(order))
+        self.assertIn('<td class="num">90</td>', re.sub(r"\s*(<[^>]+>)\s*", r"\1", out))
+
+    def test_quantum_reach_cell(self):
+        groups = [{"id": "01", "name": "A", "columns": [], "instances": [
+            {"name": "m", "status": "optimal", "quantum": "matched"},
+            {"name": "f", "status": "open", "quantum": "feasible"},
+            {"name": "n", "status": "open"},
+        ]}]
+        out = O._render_instances(_shell("instances.html"), groups, PROBLEMS)
+        out = re.sub(r"\s*(<[^>]+>)\s*", r"\1", re.sub(r"\s+", " ", out))
+        self.assertIn('<span class="cat-dot q-dot"></span>matched</span>', out)
+        self.assertIn('<span class="cat-dot q-dot q-ring"></span>feasible</span>', out)
+        self.assertEqual(out.count("q-reach\""), 1)
 
     def test_pagination_caps_prerendered_rows(self):
         # More instances than the page cap: only _INST_PAGE rows are pre-rendered,
@@ -345,7 +491,7 @@ class TestRenderLeaderboard(unittest.TestCase):
         # The record links its first finder and is proven by the reference.
         self.assertIn('href="submission.html?problem=01&amp;id=20260102_Abs2_Ada"', out)
         self.assertIn("reference", out)
-        self.assertIn("✓ 1", out)
+        self.assertIn("1 proven</span>", out)
         self.assertNotIn("Loading leaderboard", out)
         import re
         self.assertEqual(re.search(r'id="lb-count"[^>]*>([^<]*)<', out).group(1), "1 record")
@@ -435,12 +581,13 @@ class TestRenderLeaderboard(unittest.TestCase):
         self.assertEqual(out.count("data-export-key"), 2)
         self.assertNotIn("name=g3", out)
         # Fastest submitter and its TTS are separate cells.
-        self.assertIn('id=b" title="b">Bo</a></td><td class="num"><span class="mono" title="Time to solution (TTS)', out)
-        self.assertIn('>1.5</span></td>', out)
-        self.assertIn("⚡ Fastest", out)
+        self.assertIn('id=b" title="Bo (b)">Bo</a></td><td class="num"><span class="mono" title="Time to solution (TTS)', out)
+        self.assertIn('>1.500</span></td>', out)
+        self.assertIn(">Fastest</th>", out)
         self.assertIn("TTS (s)", out)
-        # A proof by a bound alone: ✓b before the prover.
-        self.assertIn('✓ᵇ</span><a class="rlink" href="submission.html?problem=07&amp;id=c" title="c">Cy</a>', out)
+        # A proof by a bound alone: the prover, then the hollow seal; no check mark.
+        self.assertIn('title="Cy (c)">Cy</a><span class="rec-ico rec-bound rec-after"', out)
+        self.assertNotIn('✓', out)
         # Maximisation: the bound is an upper bound on the optimum.
         self.assertIn('title="Optimum ≤ 9: upper bound reported by Cy; not checked">≤&nbsp;9</span>', out)
 
@@ -454,8 +601,8 @@ class TestRenderLeaderboard(unittest.TestCase):
         subs = {"07": {"g1": [{"submitter": "Ada", "value": 10.0, "n_feasible": "1", "_source_dir": "a"}]}}
         problems = [{"id": "07", "name": "Independent Set", "minimize": False}]
         out = re.sub(r"\s*(<[^>]+>)\s*", r"\1", re.sub(r"\s+", " ", O._render_leaderboard(_shell("leaderboard.html"), problems, groups, subs)))
-        self.assertIn('id=a" title="a">Ada</a></td><td class="num"><span class="mono" title="Time to solution (TTS)', out)
-        self.assertIn(">3</span></td>", out)
+        self.assertIn('id=a" title="Ada (a)">Ada</a></td><td class="num"><span class="mono" title="Time to solution (TTS)', out)
+        self.assertIn(">3.000</span></td>", out)
 
 
 class TestRenderProblemDetail(unittest.TestCase):
@@ -466,6 +613,22 @@ class TestRenderProblemDetail(unittest.TestCase):
         self.assertIn('<h1 class="d-title">Market Split</h1>', self.body)
         self.assertIn("Split a set of items across bins", self.body)
         self.assertIn("Optimally solved", self.body)
+
+    def test_bound_column_only_when_an_unproven_instance_reports_one(self):
+        cols = []
+        proven = {"name": "a", "best_value": 5, "record": {"proved_by": {"dir": "x"}, "bound": 5}}
+        open_ = {"name": "b", "best_value": 7, "record": {"proved_by": None, "bound": 9}}
+        plain = {"name": "c", "best_value": 3}
+        # No open bound anywhere: no column.
+        out = O._problem_instances_section("07", [proven, plain], cols)
+        self.assertNotIn("bound</th>", out)
+        # Maximisation: an upper bound, on the unproven row only.
+        out = O._problem_instances_section("07", [proven, open_, plain], cols, minimize=False)
+        self.assertIn(">Upper bound</th>", out)
+        self.assertEqual(out.count('<td class="num">9</td>'), 1)
+        self.assertEqual(out.count('<td class="num">-</td>'), 2)
+        # Minimisation: the same number is a lower bound.
+        self.assertIn(">Lower bound</th>", O._problem_instances_section("07", [open_], cols))
 
     def test_sections_present(self):
         # Collapsible Submissions + Instances sections with counts.

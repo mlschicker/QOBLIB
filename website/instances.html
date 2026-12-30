@@ -13,13 +13,13 @@
     <meta name="theme-color" content="#14191b" media="(prefers-color-scheme: dark)" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Source+Serif+4:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,700;1,400&family=Fira+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Fira+Mono:wght@400;500&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="assets/styles.css" />
 </head>
 <body data-nav="instances">
     <nav>
         <div class="nav-inner">
-            <a class="logo" href="index.html"><em>Q</em>OBLIB</a>
+            <a class="logo" href="index.html">QOBLIB</a>
             <div class="nav-links">
                 <a class="nl" data-nav="home" href="index.html">Home</a>
                 <a class="nl" data-nav="problems" href="problems.html">Problems</a>
@@ -30,36 +30,20 @@
                 <a class="nl" data-nav="participate" href="participate.html">How it works</a>
                 <a class="nl" data-nav="committee" href="committee.html">Committee</a>
             </div>
-            <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">☾</button>
-            <a class="nav-gh" href="https://github.com/ZIB-AOPT/QOBLIB" target="_blank" rel="noopener">GitHub ↗</a>
+            <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode"></button>
+            <a class="nav-gh" href="https://github.com/ZIB-AOPT/QOBLIB" target="_blank" rel="noopener">GitHub</a>
         </div>
     </nav>
 
     <main class="page" id="main-content">
         <div class="ph">
-            <h1>Instance Browser</h1>
-            <p>Click any instance name for details, or use the download link to access the raw file on GitHub. The interactive scatter plot below lets you explore instances by size and density — click any point to open that instance.</p>
+            <h1>Instance browser</h1>
+            <p>Every benchmark instance in one list. Filter it by problem class, status or quantum result; the map shows the same selection by model size and density.</p>
         </div>
 
         <hr class="section-divider" />
 
-        <section class="tw chart-card" id="mip-chart-card">
-            <div class="chart-head">
-                <div>
-                    <h2>MIP Instance Map</h2>
-                    <p>Each point is one instance from LP-based metrics. x-axis: number of variables, y-axis: density. Click a point to open the instance.</p>
-                </div>
-                <div class="chart-legend" id="mip-chart-legend"></div>
-            </div>
-            <p class="mip-legend-hint">Click a chip to isolate that model group · click again to restore all</p>
-            <div id="mip-chart" class="mip-chart-wrap">
-                <div class="loading">Loading MIP metrics</div>
-            </div>
-        </section>
-
-        <hr class="section-divider" />
-
-        <div class="filters">
+        <div class="filters" id="i-filters">
             <input type="text" class="fi-grow" id="i-search" placeholder="Search by instance..." aria-label="Search instances" />
             <select id="i-prob" aria-label="Filter by problem class">
                 <option value="">All problem classes</option>
@@ -70,20 +54,48 @@
                 <option value="best_known">Best known</option>
                 <option value="open">Open</option>
             </select>
+            <select id="i-quantum" aria-label="Filter by quantum result">
+                <option value="">Any quantum result</option>
+                <option value="matched">Quantum matched the best value</option>
+                <option value="feasible">Quantum feasible, not yet best</option>
+                <option value="none">No quantum result</option>
+            </select>
             <span class="fi-count" id="i-count"></span>
-            <button class="btn btn-ghost btn-sm" type="button" id="i-download">⬇ Download CSV</button>
+            <button class="btn btn-ghost btn-sm" type="button" id="i-download">Download CSV</button>
         </div>
+
+        <section class="tw chart-card imap-card" id="mip-chart-card">
+            <button class="btn btn-ghost btn-sm imap-toggle" type="button" id="imap-toggle" aria-expanded="false" aria-controls="imap-body">Show instance map</button>
+            <div class="imap-body" id="imap-body">
+                <div class="imap-head">
+                    <div>
+                        <h2>Instance map</h2>
+                        <p>Model size against density, one point per instance and formulation. Colour is the problem class; a ring is a quadratic (QUBO-type) model.</p>
+                    </div>
+                    <div class="seg-toggle" role="group" aria-label="Formulation" id="imap-form">
+                        <button class="seg-btn on" type="button" data-form="all" aria-pressed="true">All models</button>
+                        <button class="seg-btn" type="button" data-form="linear" aria-pressed="false">Linear</button>
+                        <button class="seg-btn" type="button" data-form="quadratic" aria-pressed="false">Quadratic</button>
+                    </div>
+                </div>
+                <div class="imap-legend" id="mip-chart-legend" role="group" aria-label="Filter by problem class"></div>
+                <div id="mip-chart" class="mip-chart-wrap">
+                    <div class="loading">Loading instance map</div>
+                </div>
+                <div class="imap-picked" id="imap-picked" hidden></div>
+            </div>
+        </section>
 
         <div class="tw" id="instances-table">
             <table>
                 <thead>
                     <tr>
-                        <th data-sort-default="asc">Instance</th>
-                        <th>Problem</th>
-                        <th data-no-sort="true">Parameters</th>
-                        <th style="text-align:right">Best objective</th>
-                        <th>Source</th>
-                        <th>Status</th>
+                        <th data-no-sort="true" data-key="name">Instance</th>
+                        <th data-no-sort="true" data-key="problem">Problem</th>
+                        <th data-no-sort="true" data-key="vars" style="text-align:right" title="Problem size: the number of decision variables; for Min. Birkhoff Decomposition, the matrix order n. The map shows the variable count of each uploaded model instead.">Size</th>
+                        <th data-no-sort="true" data-key="best" style="text-align:right">Best objective</th>
+                        <th data-no-sort="true" data-key="status">Status</th>
+                        <th data-no-sort="true" data-key="quantum" title="How far quantum submissions (hardware or simulator) got on the instance">Quantum</th>
                         <th data-no-sort="true">Download</th>
                     </tr>
                 </thead>

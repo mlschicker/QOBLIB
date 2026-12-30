@@ -154,6 +154,34 @@ def _paradigm_status(optimal_reached: bool, para_best, best_value, minimize: boo
     return "found"
 
 
+_PORTFOLIO_LAMBDA_RE = re.compile(r"_l[0-9.eE+-]+$")
+
+
+def _portfolio_bar_counts(instances: list[dict]) -> dict:
+    """Progress-bar counts for Portfolio, per λ variant, with their denominator.
+
+    The bars measure the per-λ workload (each λ is independent work), while the
+    headline ``instance_count`` reports data sets. Dividing per-λ counts by the
+    number of data sets overfilled the bar, so the bars get their own total, and
+    every segment is counted over the same entries: the λ variants. Budget-less
+    aliases (``po_a010_t10_orig``) name no λ and are left out, as they are from
+    the per-data-set aggregate."""
+    variants = [i for i in instances if _PORTFOLIO_LAMBDA_RE.search(str(i.get("name") or ""))]
+
+    def count(key: str, tier: str) -> int:
+        return sum(1 for i in variants if i.get(key) == tier)
+
+    return {
+        "progress_total": len(variants),
+        "solved_classical_count": count("_classical_tier", "optimal"),
+        "classical_best_known_count": count("_classical_tier", "best_known"),
+        "classical_found_count": count("_classical_tier", "found"),
+        "quantum_solved_count": count("_quantum_tier", "optimal"),
+        "quantum_best_known_count": count("_quantum_tier", "best_known"),
+        "quantum_found_count": count("_quantum_tier", "found"),
+    }
+
+
 def _record_source_url(problem_dir: Path, source: str, inst_subs: list[dict]) -> str:
     """Link to the credited submission's summary row, else to its folder."""
     for sub in inst_subs:
@@ -213,6 +241,9 @@ def _resolve_best_values(problem_dir: Path, meta: dict, instances: list[dict],
         solution_source_file = bkv_entry.get("source_file") or inst.get("reference_solution_source_file")
         if solution_source_file:
             solution_source_url = config.LINKS.blob(solution_source_file)
+            # The file itself, for the "Download solution" button; the blob
+            # link above stays the citation ("where the value comes from").
+            inst["reference_solution_raw_url"] = config.LINKS.raw(solution_source_file)
 
         ref_status = bkv_entry.get("status") or inst.get("status")
         if solution_source_url:
@@ -535,9 +566,19 @@ def build_problem(problem_id: str, problem_dir: Path) -> dict:
     # not per-λ instances. A base is "solved" only when its whole λ frontier is
     # solved, "open" only when nothing on it is, "best_known" otherwise — the same
     # 3-way partition collapse_portfolio_instances uses, so the numbers agree with
-    # the collapsed table. The classical/quantum four-segment progress-bar counts
-    # (classical_best_known/found, quantum_*) intentionally stay per-λ: each λ is
-    # genuine independent work, so the bars measure the full ~352-point workload.
+    # the collapsed table. The classical/quantum progress-bar counts intentionally
+    # stay per-λ: each λ is genuine independent work, so the bars measure the full
+    # ~352-point workload, against their own ``progress_total`` denominator (see
+    # _portfolio_bar_counts) rather than the number of data sets.
+    bar_counts = {
+        "progress_total": len(instances),
+        "solved_classical_count": n_classical_solved,
+        "classical_best_known_count": classical_best_known,
+        "classical_found_count": classical_found,
+        "quantum_solved_count": n_quantum_solved,
+        "quantum_best_known_count": quantum_best_known,
+        "quantum_found_count": quantum_found,
+    }
     if problem_id == "06":
         budget_by_assets, _grid = _load_portfolio_manifest(problem_dir)
         base_status: dict[str, dict[str, int]] = {}
@@ -546,35 +587,24 @@ def build_problem(problem_id: str, problem_dir: Path) -> dict:
             if not name:
                 continue
             base = portfolio_canonical_base(name, budget_by_assets)
-            agg = base_status.setdefault(base, {"solved": 0, "open": 0, "classical": 0, "total": 0})
+            agg = base_status.setdefault(base, {"solved": 0, "open": 0, "total": 0})
             # Budget-less submission names (no ``_l<λ>`` suffix, e.g. the Arvak
             # po_a010_t10_orig rows) fold into their base as an "unspecified λ"
             # entry that doesn't count toward the frontier aggregate — mirror
             # collapse_portfolio_instances so the counts match the collapsed table.
-            if not re.search(r"_l[0-9.eE+-]+$", name):
+            if not _PORTFOLIO_LAMBDA_RE.search(name):
                 continue
             agg["total"] += 1
-            is_solved = i.get("status") in ("optimal", "solved")
-            if is_solved:
+            if i.get("status") in ("optimal", "solved"):
                 agg["solved"] += 1
-                if (
-                    name in solved_classical_sub
-                    or i.get("reference_solution_url")
-                    or isinstance(i.get("reference_solution_value"), (int, float))
-                ):
-                    agg["classical"] += 1
             elif i.get("status") == "open":
                 agg["open"] += 1
         n_bases = len(base_status)
         n_solved = sum(1 for a in base_status.values() if a["total"] and a["solved"] == a["total"])
         n_open = sum(1 for a in base_status.values() if a["total"] and a["open"] == a["total"])
         n_best_known = n_bases - n_solved - n_open
-        # A base is classically solved only when every λ is both solved and backed
-        # by a classical result — the base-level counterpart of the per-λ rule.
-        n_classical_solved = sum(
-            1 for a in base_status.values() if a["total"] and a["classical"] == a["total"]
-        )
         instance_count = n_bases
+        bar_counts = _portfolio_bar_counts(instances)
     else:
         instance_count = len(instances)
 
@@ -596,14 +626,10 @@ def build_problem(problem_id: str, problem_dir: Path) -> dict:
         "vars_max": max(vars_list) if vars_list else None,
         "instance_count": instance_count,
         "solved_count": n_solved,
-        "solved_classical_count": n_classical_solved,
-        "classical_best_known_count": classical_best_known,
-        "classical_found_count": classical_found,
         "best_known_count": n_best_known,
         "open_count": n_open,
-        "quantum_solved_count": n_quantum_solved,
-        "quantum_best_known_count": quantum_best_known,
-        "quantum_found_count": quantum_found,
+        # Progress-bar counts and their denominator (``progress_total``).
+        **bar_counts,
         "quantum_hw_solved_count": n_quantum_hw_solved,
         "quantum_sim_solved_count": n_quantum_sim_solved,
         "instances": instances,
